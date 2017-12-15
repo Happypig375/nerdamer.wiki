@@ -3,21 +3,19 @@ Here is my "gift" 🎁 for you. 😃
 
 Note: All syntax are temporary and can be changed anytime.
 
-## 1. Why
+## 1. The problem
 See this: sqrt(x^2) => abs(x)
 But: sqrt(i^2) => i, abs(i) => 1
 Does this mean that this simplification is invalid?
 No, because this simplification is defined for real numbers, but I provided an imaginary number.
-However, there is no differentiating between simplification of real variables and complex variables, so this happens.
+However, there is no differentiating between simplification of real variables and complex variables, so this happens. A way to differentiate between real and complex variables would be helpful in this situation.
 
-## 2. What
-A way to differentiate between real and complex variables would be helpful in this situation.
-
-### 2.1. Defining variables with assumptions
+## 2. Defining variables with assumptions
 Being able to assign a variable with an assumption helps in simplifying correctly.
 
-#### 2.1.1. Sets
+### 2.1. Sets
 In Mathematics, sets are used to constrain the value of a variable.
+I thought of a syntax which is currently usused and resembles sets.
 
 Symbol|Syntax|Set|Values
 -|-|-|-
@@ -48,7 +46,7 @@ b) {+S}
 c) {S+} and {+S}
 ? (no bias here)
 
-#### 2.1.2. The in statement
+### 2.2. The in statement (extends #252 and #254)
 To denote that a variable is in a set, the in statement is used.
 For example:
 
@@ -58,7 +56,16 @@ x is a prime number.|x∈ℙ|x in {P}
 x is a negative real number.|x∈ℝ-|x in {R-}
 x is a positive integer.|x∈ℤ+|x in {Z+}
 
-**Question**: Given a set S, use syntax x in {S} (preferred) or in(x, {S})?
+**Question**: Given a set S, use syntax x in {S} (preferred) or in(x, {S})? The function version seems clumsy. (Imported from https://github.com/jiggzson/nerdamer/issues/252#issuecomment-345826693)
+
+If the specified value is known to be in the set or known not to be in the set, a value in {B} is returned, aka 0 or 1. Fot example, 1 in {N} will return 1, while -1 in {N} will return 0. This statement will not evaluate otherwise.
+
+This statement can also be used with vectors. For example, x in [0,1,2,3] is a valid in statement constraining the value of x to either 0, 1, 2 or 3, while 7 in [4,3,2] will return 0.
+
+**Question**: This seems complicated. Maybe revise the boolean representation to use true and false instead? (Also the values in {B} will change to {false, true} correspondingly. (no bias here)
+
+### 2.3. Set builder notation
+For more complicated sets, the set builder notation helps by 
 
 It expects an equation or an inequality (see #251) or an in statement (see below) and assumes that equation or inequality stays true.
 ```js
