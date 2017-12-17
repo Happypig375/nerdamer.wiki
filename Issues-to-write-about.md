@@ -35,7 +35,7 @@ Issues that I have no time to write about:
     - Unit table
     - evaluate with units
 - Push forward #221
-    - Use sum function for underlying representation of decimals? (Relies on 
+    - Use sum function for underlying representation of decimals? (Relies on sum with Infinity, also maybe move sum to core??)
     - Rewrite of most of nerdamer?
 - Ref & copy ideas from Algebrite issues
 - Revisit #232
