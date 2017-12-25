@@ -53,3 +53,4 @@ Issues that I have no time to write about:
     - Esp: #88
 - Unify vectors and matrices into Symbol class
 - Egyptian fraction expansion
+- Revisit #199
