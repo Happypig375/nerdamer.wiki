@@ -7,9 +7,6 @@ Issues that I have no time to write about:
     - Also matrix deconstruction
 - solveEquations with params equations
     - solveEquations(a+b=1/2,a+c=1/3,b+c=1/4)
-- UnicodeMath parser
-    - Parse pretty math
-    - nerdamer('|a|') // abs(a)
 - nerdamer.setSymbol
     - analogy to setVar but only evaluated when evaluate()
     - https://github.com/jiggzson/nerdamer/issues/244#issuecomment-331929232
@@ -54,3 +51,19 @@ Issues that I have no time to write about:
 - Unify vectors and matrices into Symbol class
 - Egyptian fraction expansion
 - Revisit #199
+- Demo visual editor is useless
+    - Problem
+        - Can't enter e.g. sinc, tanh
+        - root vs nthroot
+        - No commas allowed, can't use solve etc.
+        - Can't enter %
+        - atan troll (atan => a\*tan)
+        - Try to enter vectors (insert trollface here)
+    - Solution
+        - UnicodeMath parser
+            - Parse pretty math
+            - nerdamer('|a|') // abs(a)
+        - LaTeX parser
+            - Impossible?
+        - LaTeX on-the-go
+            - Preferred
