@@ -67,3 +67,4 @@ Issues that I have no time to write about:
             - Impossible?
         - LaTeX on-the-go
             - Preferred
+- Infinity/Infinity etc as in http://mathworld.wolfram.com/Indeterminate.html should throw IndeterminateError instead of UndefinedError
