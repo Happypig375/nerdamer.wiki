@@ -18,11 +18,11 @@ Issues that I have no time to write about:
     expr.evaluate(); //627
     ```
 - Revisit [#136](https://github.com/jiggzson/nerdamer/issues/136)
-- Can I get Contributor tag?
-    - Contribute to gh-pages branch should do it
+- ~~Can I get Contributor tag?~~ **[Achieved]**
+    - ~~Contribute to gh-pages branch should do it~~
 - Revisit #299: asinh(sinh(3)) NOT fixed
-- (#289) log(243,3) => 4.999999999999999
-- (#270) nthroot(2,2) => TypeError: Object doesn't support property or method 'clone'
+- ~~(#289) log(243,3) => 4.999999999999999~~ **[Fixed]**
+- ~~(#270) nthroot(2,2) => TypeError: Object doesn't support property or method 'clone'~~ **[Fixed]**
 - Revisit #259
 - Revisit #256
 - Do #185
