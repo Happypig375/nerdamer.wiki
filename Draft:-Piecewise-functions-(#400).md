@@ -35,6 +35,15 @@ This checking process is repeated until either a condition passes or the last co
 When the last condition fails and the total number of arguments is odd, then the last argument is returned.
 When the last condition fails and the total number of arguments is even, then an UndefinedError is thrown for the value.
 
+## 4. Solving the problem
+nerdamer("x/x") should=> "IF(x<>0,1)"
+nerdamer("divide(x^2-1,x-1)") should=> "IF(x<>1,x+1)"
+nerdamer("x!/(x+1)!") should=> "IF(sign(x)<>-1 or not x in {Z}, 1/(x+1))" (Uses #350)
+
+## 5. LaTeX output
+IF(x<0,0,x>0,1) LaTeX=> \\begin{cases}0&\\mbox{if }x\\lt0\\\\1&\\mbox{if }x\\gt0\\end{cases}
+IF(x<3,x/2,x>7,2x,x) LaTeX=> \\begin{cases}\\frac{x}{2}&\\mbox{if }x\\lt3\\\\2\\cdot x&\\mbox{if }x\\gt7\\\\x&\\mbox{otherwise}\\end{cases}
+
 ## n. By the way
 https://github.com/jiggzson/nerdamer/blob/d469365a4d75412faf5513ab57562942f4c07cdb/nerdamer.core.js#L5052
 Also typo in comment.
