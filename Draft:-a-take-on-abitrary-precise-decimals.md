@@ -32,4 +32,70 @@ function BigDecimal(mantissa, exponent) {
 This is the classical structure of every real number data type out there. The mantissa and the exponent store bigInts to achieve arbitrary precision.
 
 ## 4. Reusing Parser operations
-Currently the Parser operations support Symbols, Vectors and Matrices. I propose that 
+Currently the Parser operations support Symbols, Vectors and Matrices. I propose that BigDecimals should also be supported.
+
+For example:
+```diff
+        this.multiply = function(a, b) { 
++           if (a instanceof BigDecimal && b instanceof BigDecimal) {
++               return new BigDecimal(a.mantissa.multiply(b.mantissa), a.exponent.multiply(b.exponent));
++           }
+            return _.mutableMultiply(a.clone(), b.clone());
+        }
+```
+```diff
+        this.mutableMultiply = function(a, b) { 
++           if (a instanceof BigDecimal && b instanceof BigDecimal) {
++               a.mantissa = a.mantissa.multiply(b.mantissa);
++               a.exponent = a.exponent.multiply(b.exponent));
++               return a;
++           }
+```
+
+#### Maybe Frac should reuse Parser operations too.
+
+## 5. Constructing via infinite series
+BigDecimals should be able to be constructed from an infinite series.
+
+```js
+/**
+ * This is the method that triggers the parsing of the string. It generates a parse tree but processes 
+ * 
+ * @param {Symbol} generalTerm - The general term to be substituted
+ * @param {Symbol} variable - The variable to be substituted with the index of each term
+ * @param {bigInt} i - The lower bound of the infinite series
+ * @returns {BigDecimal}
+ */
+BigDecimal.fromInfiniteSeries = function(generalTerm, variable, i) {
+    i = i || bigInt.zero;
+    var prev, decimal = new BigDecimal(bigInt.zero, bigInt.zero);
+    while(decimal.mantissa.toString().length <= Settings.PRECISION+2 /*Avoid precision loss*/ && prev.neq(decimal) /*Avoid infinite loop*/) {
+        //store previous state
+        prev = decimal;
+        
+        //add current term
+        _.mutableAdd(decimal, generalTerm.sub(variable, Symbol.integer(i)));
+        
+        //advance index by one
+        i = i.next();
+    }
+}
+```
+```js
+    Symbol.integer = function(int) {
+        this.group = N;
+        this.value = CONST_HASH; 
+        this.multiplier = Frac.integer(int);
+    }
+```
+```js
+    Frac.integer = function(int) {
+        this.num = int instanceof bigInt ? int : bigInt(int);
+        this.den = bigInt.one;
+    }
+```
+
+By the way, all calls like `_.parse("1")` or `new Symbol(1)` should be replaced with `Symbol.integer(1)`.
+
+## 6. Using infinite series
+For functions that cannot return finite decimals, infinite series should be used to provide decimal values when PARSE2NUMBER or evaluate is called.
