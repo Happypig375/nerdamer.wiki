@@ -52,6 +52,49 @@ For example:
 +           }
 ```
 
+Here are some functions to help out inside the Parser's implementation:
+```js
+//Scales down the exponent
+BigDecimal.scaleDown = function(n, scale) {
+    n.exponent = n.exponent.subtract(scale);
+    n.mantissa = n.mantissa.multiply(bigInt[10].pow(scale));
+}
+
+BigDecimal.setMantissaLength = function(n, length) { BigDecimal.scaleDown(n.toString().length - length); }
+
+//To be called at the end of all BigDecimal operations (add, subtract etc)
+BigDecimal.simplify = function(n) {
+    var zeroes = /0+$/.exec(n.mantissa.toString())[0];
+    if(!zeroes) return;
+    
+    var length = bigInt(zeroes.length);
+    BigDecimal.scaleDown(n, length.negate());
+}
+
+//For add and subtract
+BigDecimal.equateExponents = function(a, b) {
+    var diff = a.exponent.subtract(b.exponent);
+    if(diff.lt(0)) 
+        BigDecimal.scaleDown(b, diff.negate());
+    else if(diff.gt(0))
+        BigDecimal.scaleDown(a, diff);
+}
+
+
+//For the following...
+BigDecimal.areCloseEnough = function(a, b) {
+    if(Settings.PRECISION < 0) { //significant figures
+        
+}
+```
+
+#### Alternative 1
+Define all methods on Symbol as mutable and all methods on Parser as immutable.
+After restructuring, `a.add(b)` would mutate a and `_.add(a, b)` would return a new Symbol for Symbols a and b.
+
+#### Alternative 2
+Like Alternative 1 but the other way around. `a.add(b)` would return a new Symbol while `_.add(a, b)` would mutate a.
+
 #### Maybe Frac should reuse Parser operations too.
 
 ## 5. Constructing via infinite series
@@ -69,7 +112,7 @@ BigDecimals should be able to be constructed from an infinite series.
 BigDecimal.fromInfiniteSeries = function(generalTerm, variable, i) {
     i = i || bigInt.zero;
     var prev, decimal = new BigDecimal(bigInt.zero, bigInt.zero);
-    while(decimal.mantissa.toString().length <= Settings.PRECISION+2 /*Avoid precision loss*/ && prev.neq(decimal) /*Avoid infinite loop*/) {
+    while(!BigDecimal.areCloseEnough(prev, decimal)) {
         //store previous state
         prev = decimal;
         
