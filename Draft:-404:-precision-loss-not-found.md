@@ -54,38 +54,37 @@ For example:
 
 Here are some functions to help out inside the Parser's implementation:
 ```js
+//For reuse in Parser methods
+BigDecimal.prototype.clone = function() { return new BigDecimal(this.mantissa, this.exponent); };
+
 //Scales down the exponent
 BigDecimal.scaleDown = function(n, scale) {
     n.exponent = n.exponent.subtract(scale);
     n.mantissa = n.mantissa.multiply(bigInt[10].pow(scale));
-}
+};
 
-BigDecimal.setMantissaLength = function(n, length) { BigDecimal.scaleDown(n.toString().length - length); }
+BigDecimal.setExponent = function(n, exponent) { BigDecimal.scaleDown(n, n.exponent.subtract(exponent)); };
+BigDecimal.setSigFigs = function(n, figures) { BigDecimal.scaleDown(n, n.toString().length - figures); };
 
 //To be called at the end of all BigDecimal operations (add, subtract etc)
 BigDecimal.simplify = function(n) {
     var zeroes = /0+$/.exec(n.mantissa.toString())[0];
     if(!zeroes) return;
-    
-    var length = bigInt(zeroes.length);
-    BigDecimal.scaleDown(n, length.negate());
-}
+    BigDecimal.scaleDown(n, bigInt(zeroes.length).negate());
+};
 
 //For add and subtract
 BigDecimal.equateExponents = function(a, b) {
-    var diff = a.exponent.subtract(b.exponent);
-    if(diff.lt(0)) 
-        BigDecimal.scaleDown(b, diff.negate());
-    else if(diff.gt(0))
-        BigDecimal.scaleDown(a, diff);
-}
+    if(a.exponent.lt(b.exponent)) BigDecimal.setExponent(b, a.exponent);
+    else BigDecimal.setExponent(a, b.exponent);
+};
 
 
 //For the following...
 BigDecimal.areCloseEnough = function(a, b) {
     if(Settings.PRECISION < 0) { //significant figures
         
-}
+};
 ```
 
 #### Alternative 1
