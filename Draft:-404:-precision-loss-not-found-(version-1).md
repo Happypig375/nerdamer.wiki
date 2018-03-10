@@ -60,47 +60,53 @@ Here are some functions to help out inside the Parser's implementation:
 //For reuse in Parser methods
 BigDecimal.prototype.clone = function() { return new BigDecimal(this.mantissa, this.exponent); };
 
-//Scales up the exponent
-BigDecimal.scaleUp = function(n, scale) {
-    n.exponent = n.exponent.add(scale);
-    n.mantissa = n.mantissa.divide(bigInt[10].pow(scale));
+BigDecimal.scaleExponent = function(n, scale) {
+    if(scale > 0) {
+        n.exponent = n.exponent.add(scale);
+        var divmod = n.mantissa.divmod(bigInt[10].pow(scale));
+        //round 0.5~1 to 1
+        n.mantissa = divmod.quotient.add(divmod.remainder.compareAbs(5) === -1 ? 0 : 1);
+    } else {
+        n.exponent = n.exponent.subtract(scale);
+        n.mantissa = n.mantissa.multiply(bigInt[10].pow(scale));
+    }
 };
+BigDecimal.scaleToExponent = function(n, exponent) { BigDecimal.scaleExponent(n, n.exponent.subtract(exponent).negate()); };
 
-//Scales down the exponent
-BigDecimal.scaleDown = function(n, scale) {
-    n.exponent = n.exponent.subtract(scale);
-    n.mantissa = n.mantissa.multiply(bigInt[10].pow(scale));
-};
-
-BigDecimal.setExponent = function(n, exponent) { BigDecimal.scaleDown(n, n.exponent.subtract(exponent)); };
 //aka get mantissa length
 BigDecimal.getSigFigs = function(n) {
+    //Directly working with the fields of bigInts
     var valueLength = n.mantissa.value.length, length = 0;
     for(var i = 0; i < valueLength - 1; i++) length += 7;
     length += (n.mantissa.value[i] || n.mantissa.value).toString().length;
     return length;
 }
 //aka set mantissa length
-BigDecimal.setSigFigs = function(n, figures) { BigDecimal.scaleDown(n, figures - BigDecimal.getSigFigs(n)); };
+BigDecimal.setSigFigs = function(n, figures) { BigDecimal.scaleExponent(n, BigDecimal.getSigFigs(n) - figures); };
 
 //To be called at the end of all BigDecimal operations (add, subtract etc)
 BigDecimal.simplify = function(n) {
     var zeroes = /0+$/.exec(n.mantissa.toString())[0];
     if(!zeroes) return;
-    BigDecimal.scaleUp(n, zeroes.length);
+    BigDecimal.scaleExponent(n, zeroes.length);
 };
 
 //For add and subtract
 BigDecimal.equateExponents = function(a, b) {
-    if(a.exponent.lt(b.exponent)) BigDecimal.setExponent(b, a.exponent);
-    else BigDecimal.setExponent(a, b.exponent);
+    if(a.exponent.lt(b.exponent)) BigDecimal.scaleToExponent(b, a.exponent);
+    else BigDecimal.scaleToExponent(a, b.exponent);
 };
 
 //For the following...
 BigDecimal.areCloseEnough = function(n1, n2) {
-    var a = n1.clone(), b = n2.clone();
-    if(Settings.PRECISION < 0) { //significant figures
-        a.setSigFigs(
+    var a = n1.clone(), b = n2.clone(), p = Settings.PRECISION;
+    if(p < 0) { //significant figures
+        a.setSigFigs(-p);
+        b.setSigFigs(-p);
+        return a.equals(b);
+    } else { //decimal places
+        a.scaleExponent(
+    }
 };
 ```
 
