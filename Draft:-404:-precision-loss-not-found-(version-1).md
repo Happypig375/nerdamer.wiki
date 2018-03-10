@@ -1,4 +1,7 @@
-## 1. Objectives
+## 1. Problem
+Nerdamer uses native JavaScript Numbers which restricts Nerdamer's ability to achieve a high decimal precision. This proposal attempts to solve that using a BigDecimal data type which can store arbitrary precise decimals.
+
+## 2. Objectives
 - Configurable precision
 - As little precision loss as possible (No 2.999999999999999555910790149937581045774 etc.)
 - No ambiguity of values (sqrt(2) is not 131836323/93222358)
@@ -8,7 +11,7 @@
 - Compatibility with buildFunction
 - Beautiful LaTeX
 
-## 2. Separation of immutable and mutable operations
+## 3. Separation of immutable and mutable operations
 i.e. Use immutable operations where possible; only use mutable operations where intermediate results are ignored or in performance-tight loops.
 
 I propose the following in the Parser:
@@ -21,7 +24,7 @@ add: function(a, b) {
 }
 ```
 
-## 3. The BigDecimal structure
+## 4. The BigDecimal structure
 ```js
 function BigDecimal(mantissa, exponent) {
     if(!this instanceof BigDecimal) return new BigDecimal(mantissa, exponent);
@@ -31,7 +34,7 @@ function BigDecimal(mantissa, exponent) {
 ```
 This is the classical structure of every real number data type out there. The mantissa and the exponent store bigInts to achieve arbitrary precision.
 
-## 4. Reusing Parser operations
+## 5. Reusing Parser operations
 Currently the Parser operations support Symbols, Vectors and Matrices. I propose that BigDecimals should also be supported.
 
 For example:
@@ -96,7 +99,7 @@ Like Alternative 1 but the other way around. `a.add(b)` would return a new Symbo
 
 #### Maybe Frac should reuse Parser operations too.
 
-## 5. Constructing via infinite series
+## 6. Constructing via infinite series
 BigDecimals should be able to be constructed from an infinite series.
 
 ```js
@@ -139,5 +142,5 @@ BigDecimal.fromInfiniteSeries = function(generalTerm, variable, i) {
 
 By the way, all calls like `_.parse("1")` or `new Symbol(1)` should be replaced with `Symbol.integer(1)`.
 
-## 6. Using infinite series
+## 7. Using infinite series
 For functions that cannot return finite decimals, infinite series should be used to provide decimal values when PARSE2NUMBER or evaluate is called.
