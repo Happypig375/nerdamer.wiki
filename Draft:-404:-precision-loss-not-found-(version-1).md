@@ -63,12 +63,13 @@ BigDecimal.prototype.clone = function() { return new BigDecimal(this.mantissa, t
 BigDecimal.scaleExponent = function(n, scale) {
     if(scale > 0) {
         n.exponent = n.exponent.add(scale);
-        var divmod = n.mantissa.divmod(bigInt[10].pow(scale));
+        var tenToScale = bigInt[10].pow(scale);
+        var divmod = n.mantissa.divmod(tenToScale);
         //round 0.5~1 to 1
-        n.mantissa = divmod.quotient.add(divmod.remainder.compareAbs(5) === -1 ? 0 : 1);
+        n.mantissa = divmod.quotient.add(divmod.remainder.compareAbs(tenToScale.divide(2)) === -1 ? 0 : 1);
     } else {
-        n.exponent = n.exponent.subtract(scale);
-        n.mantissa = n.mantissa.multiply(bigInt[10].pow(scale));
+        n.exponent = n.exponent.add(scale);
+        n.mantissa = n.mantissa.multiply(bigInt[10].pow(bigInt(scale).negate()));
     }
 };
 BigDecimal.scaleToExponent = function(n, exponent) { BigDecimal.scaleExponent(n, n.exponent.subtract(exponent).negate()); };
