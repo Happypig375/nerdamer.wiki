@@ -44,7 +44,7 @@ For example:
 +               return new BigDecimal(a.mantissa.multiply(b.mantissa), a.exponent.multiply(b.exponent));
 +           }
             return _.mutableMultiply(a.clone(), b.clone());
-        }
+        };
 ```
 ```diff
         this.mutableMultiply = function(a, b) { 
@@ -53,17 +53,14 @@ For example:
 +               a.exponent = a.exponent.multiply(b.exponent));
 +               return a;
 +           }
+            ...
+        }
 ```
 
 Here are some functions to help out inside the Parser's implementation:
 ```js
 //For reuse in Parser methods
 BigDecimal.prototype.clone = function() { return new BigDecimal(this.mantissa, this.exponent); };
-{
-    var comparison = ['eq', 'equals', 'neq', 'gt', 'lt', 'geq', 'leq'];
-    for(x in comparison)
-        BigDecimal.prototype[comparison[x]] = function(n) { return this.mantissa[comparison[x]](n.mantissa) && this.exponent[comparison[x]](n.exponent); };
-}
 
 BigDecimal.scaleExponent = function(n, scale) {
     if(scale > 0) {
@@ -86,15 +83,19 @@ BigDecimal.getSigFigs = function(n) {
     for(var i = 0; i < valueLength - 1; i++) length += 7;
     length += (n.mantissa.value[i] || n.mantissa.value).toString().length;
     return length;
-}
+};
 //aka set mantissa length
 BigDecimal.setSigFigs = function(n, figures) { BigDecimal.scaleExponent(n, BigDecimal.getSigFigs(n) - figures); };
 
 //To be called at the end of all BigDecimal operations (add, subtract etc)
 BigDecimal.simplify = function(n) {
-    var zeroes = /0+$/.exec(n.mantissa.toString())[0];
-    if(!zeroes) return;
-    BigDecimal.scaleExponent(n, zeroes.length);
+    if(n.mantissa.equals(0)) {
+        n.exponent = bigInt.zero;
+    } else {
+        var zeroes = /0+$/.exec(n.mantissa.toString())[0];
+        if(!zeroes) return;
+        BigDecimal.scaleExponent(n, zeroes.length);
+    }
 };
 
 //For add and subtract
@@ -103,16 +104,34 @@ BigDecimal.equateExponents = function(a, b) {
     else BigDecimal.scaleToExponent(a, b.exponent);
 };
 
-//For the following...
+//Equality and comparison
 BigDecimal.areCloseEnough = function(n1, n2) {
     var a = n1.clone(), b = n2.clone(), p = Settings.PRECISION;
     if(p < 0) { //significant figures
         BigDecimal.setSigFigs(a, -p);
         BigDecimal.setSigFigs(b, -p);
-        return a.equals(b);
     } else { //decimal places
-        a.scaleExponent(
+        BigDecimal.scaleToExponent(a, p);
+        BigDecimal.scaleToExponent(b, p);
     }
+    return a.equals(b);
+};
+
+{
+    var comparison = ['eq', 'equals', 'neq', 'gt', 'lt', 'geq', 'leq'];
+    for(x in comparison)
+        BigDecimal.prototype[comparison[x]] = function(n) { return this.mantissa[comparison[x]](n.mantissa) && this.exponent[comparison[x]](n.exponent); };
+}
+
+//For the following...
+BigDecimal.isNegligible = function(n, ref) {
+    var p = Settings.PRECISION;
+    if(p < 0 && +ref) { //significant figures
+        BigDecimal.scaleToExponent(n, ref.exponent + p);
+    } else { //decimal places
+        BigDecimal.scaleToExponent(n, p);
+    }
+    return n.mantissa.equals(0);
 };
 ```
 
@@ -139,13 +158,13 @@ BigDecimals should be able to be constructed from an infinite series.
  */
 BigDecimal.fromInfiniteSeries = function(generalTerm, variable, i) {
     i = i || bigInt.zero;
-    var prev, decimal = new BigDecimal(bigInt.zero, bigInt.zero);
-    while(!BigDecimal.areCloseEnough(prev, decimal)) {
+    var current, decimal = new BigDecimal(bigInt.zero, bigInt.zero);
+    while(!BigDecimal.isNegligible(current, decimal)) {
         //store previous state
         prev = decimal;
         
         //add current term
-        _.mutableAdd(decimal, generalTerm.sub(variable, Symbol.integer(i)));
+        _.mutableAdd(decimal, current = generalTerm.sub(variable, Symbol.integer(i)));
         
         //advance index by one
         i = i.next();
@@ -153,17 +172,20 @@ BigDecimal.fromInfiniteSeries = function(generalTerm, variable, i) {
 }
 ```
 ```js
+BigDecimal.integer = function(int) { return new BigDecimal(bigInt(int), bigInt.zero); };
+```
+```js
     Symbol.integer = function(int) {
         this.group = N;
         this.value = CONST_HASH; 
         this.multiplier = Frac.integer(int);
-    }
+    };
 ```
 ```js
     Frac.integer = function(int) {
-        this.num = int instanceof bigInt ? int : bigInt(int);
+        this.num = bigInt(int);
         this.den = bigInt.one;
-    }
+    };
 ```
 
 By the way, all calls like `_.parse("1")` or `new Symbol(1)` should be replaced with `Symbol.integer(1)`.
