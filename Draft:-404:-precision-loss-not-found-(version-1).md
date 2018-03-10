@@ -28,8 +28,8 @@ add: function(a, b) {
 ```js
 function BigDecimal(mantissa, exponent) {
     if(!this instanceof BigDecimal) return new BigDecimal(mantissa, exponent);
-    this.mantissa = mantissa;
-    this.exponent = exponent;
+    this.mantissa = bigInt(mantissa);
+    this.exponent = bigInt(exponent);
 }
 ```
 This is the classical structure of every real number data type out there. The mantissa and the exponent store bigInts to achieve arbitrary precision.
@@ -59,6 +59,11 @@ Here are some functions to help out inside the Parser's implementation:
 ```js
 //For reuse in Parser methods
 BigDecimal.prototype.clone = function() { return new BigDecimal(this.mantissa, this.exponent); };
+{
+    var comparison = ['eq', 'equals', 'neq', 'gt', 'lt', 'geq', 'leq'];
+    for(x in comparison)
+        BigDecimal.prototype[comparison[x]] = function(n) { return this.mantissa[comparison[x]](n.mantissa) && this.exponent[comparison[x]](n.exponent); };
+}
 
 BigDecimal.scaleExponent = function(n, scale) {
     if(scale > 0) {
@@ -102,8 +107,8 @@ BigDecimal.equateExponents = function(a, b) {
 BigDecimal.areCloseEnough = function(n1, n2) {
     var a = n1.clone(), b = n2.clone(), p = Settings.PRECISION;
     if(p < 0) { //significant figures
-        a.setSigFigs(-p);
-        b.setSigFigs(-p);
+        BigDecimal.setSigFigs(a, -p);
+        BigDecimal.setSigFigs(b, -p);
         return a.equals(b);
     } else { //decimal places
         a.scaleExponent(
