@@ -60,6 +60,12 @@ Here are some functions to help out inside the Parser's implementation:
 //For reuse in Parser methods
 BigDecimal.prototype.clone = function() { return new BigDecimal(this.mantissa, this.exponent); };
 
+//Scales up the exponent
+BigDecimal.scaleUp = function(n, scale) {
+    n.exponent = n.exponent.add(scale);
+    n.mantissa = n.mantissa.divide(bigInt[10].pow(scale));
+};
+
 //Scales down the exponent
 BigDecimal.scaleDown = function(n, scale) {
     n.exponent = n.exponent.subtract(scale);
@@ -67,13 +73,21 @@ BigDecimal.scaleDown = function(n, scale) {
 };
 
 BigDecimal.setExponent = function(n, exponent) { BigDecimal.scaleDown(n, n.exponent.subtract(exponent)); };
-BigDecimal.setSigFigs = function(n, figures) { BigDecimal.scaleDown(n, n.toString().length - figures); };
+//aka get mantissa length
+BigDecimal.getSigFigs = function(n) {
+    var valueLength = n.mantissa.value.length, length = 0;
+    for(var i = 0; i < valueLength - 1; i++) length += 7;
+    length += (n.mantissa.value[i] || n.mantissa.value).toString().length;
+    return length;
+}
+//aka set mantissa length
+BigDecimal.setSigFigs = function(n, figures) { BigDecimal.scaleDown(n, figures - BigDecimal.getSigFigs(n)); };
 
 //To be called at the end of all BigDecimal operations (add, subtract etc)
 BigDecimal.simplify = function(n) {
     var zeroes = /0+$/.exec(n.mantissa.toString())[0];
     if(!zeroes) return;
-    BigDecimal.scaleDown(n, bigInt(zeroes.length).negate());
+    BigDecimal.scaleUp(n, zeroes.length);
 };
 
 //For add and subtract
@@ -82,11 +96,11 @@ BigDecimal.equateExponents = function(a, b) {
     else BigDecimal.setExponent(a, b.exponent);
 };
 
-
 //For the following...
-BigDecimal.areCloseEnough = function(a, b) {
+BigDecimal.areCloseEnough = function(n1, n2) {
+    var a = n1.clone(), b = n2.clone();
     if(Settings.PRECISION < 0) { //significant figures
-        
+        a.setSigFigs(
 };
 ```
 
