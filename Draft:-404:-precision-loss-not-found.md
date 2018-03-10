@@ -11,16 +11,16 @@ Nerdamer uses native JavaScript Numbers which restricts Nerdamer's ability to ac
 - Compatibility with buildFunction
 - Beautiful LaTeX
 
-## 3. Separation of immutable and mutable operations
-i.e. Use immutable operations where possible; only use mutable operations where intermediate results are ignored or in performance-tight loops.
+## 3. Separation of non-mutating and mutating operations
+i.e. Use non-mutating operations where possible; only use mutating operations where intermediate results are ignored or in performance-tight loops.
 
 I propose the following in the Parser:
-a. Rename existing functions `add`, `subtract`, `multiply`, `divide`, `pow` and `expand` to `mutableAdd`, `mutableSubtract`, `mutableMultiply`, `mutableDivide`, `mutablePow` and `mutableExpand`.
-b. Investigate each line where these functions are used and determine if the mutable operations are really needed. If so, change them to use `mutableAdd` etc.
-c. Insert new immutable functions, e.g.
+a. Rename existing functions `add`, `subtract`, `multiply`, `divide`, `pow` and `expand` to `mutatingAdd`, `mutatingSubtract`, `mutatingMultiply`, `mutatingDivide`, `mutatingPow` and `mutatingExpand`.
+b. Investigate each line where these functions are used and determine if the mutating operations are really needed. If so, change them to use `mutatingAdd` etc.
+c. Insert new non-mutating functions, e.g.
 ```js
 add: function(a, b) {
-    return _.mutableAdd(a.clone(), b.clone());
+    return _.mutatingAdd(a.clone(), b.clone());
 }
 ```
 
@@ -43,11 +43,11 @@ For example:
 +           if (a instanceof BigDecimal && b instanceof BigDecimal) {
 +               return new BigDecimal(a.mantissa.multiply(b.mantissa), a.exponent.multiply(b.exponent));
 +           }
-            return _.mutableMultiply(a.clone(), b.clone());
+            return _.mutatingMultiply(a.clone(), b.clone());
         };
 ```
 ```diff
-        this.mutableMultiply = function(a, b) { 
+        this.mutatingMultiply = function(a, b) { 
 +           if (a instanceof BigDecimal && b instanceof BigDecimal) {
 +               a.mantissa = a.mantissa.multiply(b.mantissa);
 +               a.exponent = a.exponent.multiply(b.exponent));
@@ -56,6 +56,7 @@ For example:
             ...
         }
 ```
+BigDecimal *op* Symbol would also need to be implemented.
 
 Here are some functions to help out inside the Parser's implementation:
 ```js
@@ -124,19 +125,19 @@ BigDecimal.areCloseEnough = function(n1, n2) {
 }
 
 //For the following...
-BigDecimal.isNegligible = function(n, ref) {
+BigDecimal.isNegligible = function(n, ref, safety) {
     var p = Settings.PRECISION;
     if(p < 0 && +ref) { //significant figures
-        BigDecimal.scaleToExponent(n, ref.exponent + p);
+        BigDecimal.scaleToExponent(n, ref.exponent + p - safety);
     } else { //decimal places
-        BigDecimal.scaleToExponent(n, p);
+        BigDecimal.scaleToExponent(n, p + safety);
     }
     return n.mantissa.equals(0);
 };
 ```
 
 #### Alternative 1
-Define all methods on Symbol as mutable and all methods on Parser as immutable.
+Define all methods on Symbol as mutating and all methods on Parser as non-mutating.
 After restructuring, `a.add(b)` would mutate a and `_.add(a, b)` would return a new Symbol for Symbols a and b.
 
 #### Alternative 2
@@ -144,27 +145,50 @@ Like Alternative 1 but the other way around. `a.add(b)` would return a new Symbo
 
 #### Maybe Frac should reuse Parser operations too.
 
-## 6. Constructing via infinite series
-BigDecimals should be able to be constructed from an infinite series.
+## 6. Constructing via infinite series or infinite products
+BigDecimals should be able to be constructed from an infinite series or an infinite product.
 
 ```js
 /**
- * This is the method that triggers the parsing of the string. It generates a parse tree but processes 
+ * Creates a BigDecimal from an infinite series.
  * 
  * @param {Symbol} generalTerm - The general term to be substituted
  * @param {Symbol} variable - The variable to be substituted with the index of each term
- * @param {bigInt} i - The lower bound of the infinite series
+ * @param {bigInt} i - The lower bound of the infinite series, defaults to 0
  * @returns {BigDecimal}
  */
 BigDecimal.fromInfiniteSeries = function(generalTerm, variable, i) {
     i = i || bigInt.zero;
     var current, decimal = new BigDecimal(bigInt.zero, bigInt.zero);
-    while(!BigDecimal.isNegligible(current, decimal)) {
+    while(!BigDecimal.isNegligible(current, decimal, 3)) {
         //store previous state
         prev = decimal;
         
         //add current term
-        _.mutableAdd(decimal, current = generalTerm.sub(variable, Symbol.integer(i)));
+        _.mutatingAdd(decimal, current = generalTerm.sub(variable, Symbol.integer(i)));
+        
+        //advance index by one
+        i = i.next();
+    }
+}
+
+/**
+ * Creates a BigDecimal from an infinite product.
+ * 
+ * @param {Symbol} generalTerm - The general term to be substituted
+ * @param {Symbol} variable - The variable to be substituted with the index of each term
+ * @param {bigInt} i - The lower bound of the infinite product, defaults to 1
+ * @returns {BigDecimal}
+ */
+BigDecimal.fromInfiniteProduct = function(generalTerm, variable, i) {
+    i = i || bigInt.one;
+    var current, decimal = new BigDecimal(bigInt.one, bigInt.zero);
+    while(!BigDecimal.isNegligible(_.mutatingSubtract(current, 1), decimal, 6)) {
+        //store previous state
+        prev = decimal;
+        
+        //multiply current term
+        _.mutatingMultiply(decimal, current = generalTerm.sub(variable, Symbol.integer(i)));
         
         //advance index by one
         i = i.next();
@@ -190,5 +214,31 @@ BigDecimal.integer = function(int) { return new BigDecimal(bigInt(int), bigInt.z
 
 By the way, all calls like `_.parse("1")` or `new Symbol(1)` should be replaced with `Symbol.integer(1)`.
 
-## 7. Using infinite series
-For functions that cannot return finite decimals, infinite series should be used to provide decimal values when PARSE2NUMBER or evaluate is called.
+## 7. Using infinite series and infinite products
+For functions that cannot return finite decimals, infinite series or infinite products should be used to provide decimal values when PARSE2NUMBER or evaluate is called.
+
+For example:
+```diff
+        this.mutatingPow = function(a, b) { 
+                ...
+                if(aIsConstant && bIsConstant && a.equals(0) && b.lessThan(0))
+                    throw new UndefinedError('Division by zero is not allowed!');
+                
++               if(Settings.PARSE2NUMBER && a.equals('e') /*Yes, I know this condition is impossible*/) {
++                   return BigDecimal.fromInfiniteSeries(_.parse('x^n/n!').sub(new Symbol('x'), b), new Symbol('n'));
++               }
+                
+                //compute imaginary numbers right away
+                if(Settings.PARSE2NUMBER && aIsConstant && bIsConstant && a.sign() < 0 && evenFraction(b)) { 
+                ...
+        };
+```
+Maybe the Parser should special-case e^*something* and call exp to speed up calculations.
+
+## 8. Initial functions to implement
+
+## 9. Exposing the API to Expression
+
+## 10. Interoperability with buildFunction
+
+## 11. Related issues
