@@ -56,10 +56,11 @@ For example:
             ...
         }
 ```
-BigDecimal *op* Symbol would also need to be implemented.
 
 Here are some functions to help out inside the Parser's implementation:
 ```js
+//To avoid rounding errors as much as possible
+BigDecimal.getSafePrecision = function() { return Settings.PRECISION + (Settings.PRECISION < 0 ? -3 : 3); };
 //For reuse in Parser methods
 BigDecimal.prototype.clone = function() { return new BigDecimal(this.mantissa, this.exponent); };
 
@@ -125,11 +126,13 @@ BigDecimal.areCloseEnough = function(n1, n2, p /*precision*/) {
 }
 
 //For the following...
-BigDecimal.isNegligible = function(n, ref, p /*precision*/, safety) {
+BigDecimal.isNegligible = function(n, ref) {
+    n = n.clone();
+    var p = BigDecimal.getSafePrecision();
     if(p < 0 && +ref) { //significant figures
-        BigDecimal.scaleToExponent(n, ref.exponent.add(p - safety));
+        BigDecimal.scaleToExponent(n, ref.exponent.add(p));
     } else { //decimal places
-        BigDecimal.scaleToExponent(n, p + safety);
+        BigDecimal.scaleToExponent(n, p);
     }
     return n.mantissa.equals(0);
 };
@@ -142,24 +145,49 @@ After restructuring, `a.add(b)` would mutate a and `_.add(a, b)` would return a 
 #### Alternative 2
 Like Alternative 1 but the other way around. `a.add(b)` would return a new Symbol while `_.add(a, b)` would mutate a.
 
+Note that both alternatives require rewriting of all code from Section 5 onwards.
+
 #### Maybe Frac should reuse Parser operations too.
 
 ## 6. Constructing via infinite series or infinite products
 BigDecimals should be able to be constructed from an infinite series or an infinite product.
+Requires Frac.toDecimal to return a BigDecimal and this:
+```diff
+        //forces the symbol to be returned as a decimal
+-       toDecimal: function(prec) {
++       toDecimal: function(prec, forceNumeric) {
++           if(forceNumeric)
++               switch(this.group) {
++                   case N:
++                       return this.multiplier.toDecimal(prec);
++                   case P:
++                       return _.mutatingPow(this.multiplier.toDecimal(prec), this.power.toDecimal(prec));
++                   default:
++                       throw new Error('Symbol is not numeric!');
++               }
+            Settings.precision = prec;
+            var dec = text(this.symbol, 'decimals');
+            Settings.precision = undefined;
+            return dec;
+        },
+```
+#### Frac.toDecimal should also have the second argument specified in the argument list to avoid misaligned new arguments later on.
 
 ```js
 /**
  * Creates a BigDecimal from an infinite series.
  * 
- * @param {Symbol} generalTiteSeries = function(generalTerm, variable, i, p) {
+ * @param {Symbol} generalTerm - The general term to be substituted
+ * @param {Symbol} variable - The variable to be substituted with the index of each term
+ * @param {bigInt} i - The lower bound of the infinite series, defaults to 0
+ * @returns {BigDecimal}
+ */
+BigDecimal.fromInfiniteSeries = function(generalTerm, variable, i) {
     i = i || bigInt.zero;
-    var current, decimal = new BigDecimal(bigInt.zero, bigInt.zero);
-    while(!BigDecimal.isNegligible(current, decimal, p, 3)) {
-        //store previous state
-        prev = decimal;
-        
+    var current, decimal = new BigDecimal(bigInt.zero, bigInt.zero), p = BigDecimal.getSafePrecision();
+    while(!BigDecimal.isNegligible(current, decimal)) {
         //add current term
-        _.mutatingAdd(decimal, current = generalTerm.sub(variable, Symbol.integer(i)));
+        _.mutatingAdd(decimal, current = generalTerm.sub(variable, new Symbol.integer(i)).toDecimal(p));
         
         //advance index by one
         i = i.next();
@@ -172,19 +200,14 @@ BigDecimals should be able to be constructed from an infinite series or an infin
  * @param {Symbol} generalTerm - The general term to be substituted
  * @param {Symbol} variable - The variable to be substituted with the index of each term
  * @param {bigInt} i - The lower bound of the infinite product, defaults to 1
- * @param {Number} p - Precision of resulting BigDecimal,
- * interpreted as significant figures if negative and decimal places otherwise
  * @returns {BigDecimal}
  */
-BigDecimal.fromInfiniteProduct = function(generalTerm, variable, i, p) {
+BigDecimal.fromInfiniteProduct = function(generalTerm, variable, i) {
     i = i || bigInt.one;
-    var current, decimal = new BigDecimal(bigInt.one, bigInt.zero);
-    while(!BigDecimal.isNegligible(current, decimal, p, 6) || !BigDecimal.isNegligible(_.mutatingSubtract(current, 1), decimal, p, 6)) {
-        //store previous state
-        prev = decimal;
-        
+    var current, decimal = new BigDecimal(bigInt.one, bigInt.zero), p = BigDecimal.getSafePrecision();
+    while(!BigDecimal.isNegligible(current, decimal) || !BigDecimal.isNegligible(_.mutatingSubtract(current, 1), decimal)) {
         //multiply current term
-        _.mutatingMultiply(decimal, current = generalTerm.sub(variable, Symbol.integer(i)));
+        _.mutatingMultiply(decimal, current = generalTerm.sub(variable, new Symbol.integer(i)).toDecimal(p));
         
         //advance index by one
         i = i.next();
@@ -193,19 +216,22 @@ BigDecimal.fromInfiniteProduct = function(generalTerm, variable, i, p) {
 ```
 ```js
 BigDecimal.integer = function(int) { return new BigDecimal(bigInt(int), bigInt.zero); };
+BigDecimal.integer.prototype = BigDecimal.prototype;
 ```
 ```js
     Symbol.integer = function(int) {
         this.group = N;
         this.value = CONST_HASH; 
-        this.multiplier = Frac.integer(int);
+        this.multiplier = new Frac.integer(int);
     };
+    Symbol.integer.prototype = Symbol.prototype;
 ```
 ```js
     Frac.integer = function(int) {
         this.num = bigInt(int);
         this.den = bigInt.one;
     };
+    Frac.integer.prototype = Frac.prototype;
 ```
 
 By the way, all calls like `_.parse('1')` or `new Symbol(1)` should be replaced with `Symbol.integer(1)`.
@@ -213,13 +239,13 @@ By the way, all calls like `_.parse('1')` or `new Symbol(1)` should be replaced 
 ## 7. Optimizations for constants
 For constants like pi and e, I suggest a BigDecimalGenerator structure:
 ```js
-function BigDecimalGenerator(accumulated, preciseTo, generalTerm, variable, i) {
+function BigDecimalGenerator(partial, preciseTo, generalTerm, variable, i) {
     function err() {
-        throw new Error('Constructor was called directly!');
+        throw new Error('The constructor of BigDecimalGenerator was called directly!');
     }
     if(!this instanceof BigDecimalGenerator) err();
 
-    this.accumulated = accumulated;
+    this.partial = partial;
     this.preciseTo = preciseTo;
     this.generalTerm = generalTerm;
     this.variable = variable;
@@ -228,20 +254,63 @@ function BigDecimalGenerator(accumulated, preciseTo, generalTerm, variable, i) {
 }
 
 /**
- * Creates a BigDecimal from an infinite series.
+ * Creates a BigDecimalGenerator from an infinite series with a partial sum.
  * 
- * @param {Frac} accumulated - The current accumulated value of the infinite series
- * @param {Number} preciseTo - The number of decimals that this number is accurate to
- * @param {Symbol} generalTerm - The general term to be substituted
+ * @param {Frac} partialSum - The current partial sum of the infinite series
+ * @param {Number} preciseTo - The number of decimals that this partial sum is accurate to
+ * @param {Symbol} generalTerm - The general term to be substituted if a more accurate value is requested
  * @param {Symbol} variable - The variable to be substituted with the index of each term
- * @param {bigInt} i - The lower bound of the infinite product, defaults to 1
- * interpreted as significant figures if negative and decimal places otherwise
- * @returns {BigDecimal}
+ * @param {bigInt} i - The index of the last term of the partial sum
+ * @returns {BigDecimalGenerator}
  */
-BigDecimalGenerator.fromInfiniteSeries = function(accumulated, preciseTo, generalTerm, variable, i) {
-    var g = new BigDecimalGenerator(accumulated, preciseTo, generalTerm, variable, i);
-    g.generate = function(precision) {
-        if(this.preciseTo > precision) return _.mutableDivide(BigDecimal.integer(accumulated.num), BigDecimal.integer(accumulated.den))
+BigDecimalGenerator.fromInfiniteSeries = function(partialSum, preciseTo, generalTerm, variable, i) {
+    var g = new BigDecimalGenerator(partialSum, preciseTo, generalTerm, variable, i);
+    g.generate = function() {
+        if(this.preciseTo < Settings.PRECISION) {
+            var p = BigDecimal.getSafePrecision(), current;
+            do {
+                //add current term
+                this.partial = this.partial.add(current = this.generalTerm.sub(this.variable, new Symbol.integer(this.i)));
+                //Or if mutating Parser operations support Fracs: 
+                //_.mutatingAdd(this.partial, current = this.generalTerm.sub(this.variable, new Symbol.integer(this.i)));
+        
+                //advance index by one
+                this.i = this.i.next();
+            } while(!BigDecimal.isNegligible(current.toDecimal(p), this.partial.toDecimal(p)))
+            this.preciseTo = Settings.PRECISION;
+        }
+       return this.partial.toDecimal(p);
+    };
+    return g;
+}
+
+/**
+ * Creates a BigDecimalGenerator from an infinite product with a partial product.
+ * 
+ * @param {Frac} partialProduct - The current partial product of the infinite product
+ * @param {Number} preciseTo - The number of decimals that this partial product is accurate to
+ * @param {Symbol} generalTerm - The general term to be substituted if a more accurate value is requested
+ * @param {Symbol} variable - The variable to be substituted with the index of each term
+ * @param {bigInt} i - The index of the last term of the partial product
+ * @returns {BigDecimalGenerator}
+ */
+BigDecimalGenerator.fromInfiniteProduct = function(partialProduct, preciseTo, generalTerm, variable, i) {
+    var g = new BigDecimalGenerator(partialProduct, preciseTo, generalTerm, variable, i);
+    g.generate = function() {
+        if(this.preciseTo < Settings.PRECISION) {
+            var p = BigDecimal.getSafePrecision(), current;
+            do {
+                //multiply current term
+                this.partial = this.partial.multiply(current = this.generalTerm.sub(this.variable, new Symbol.integer(this.i)));
+                //Or if mutating Parser operations support Fracs: 
+                //_.mutatingMultiply(this.partial, current = this.generalTerm.sub(this.variable, new Symbol.integer(this.i)));
+        
+                //advance index by one
+                this.i = this.i.next();
+            } while(!BigDecimal.isNegligible(current.toDecimal(p), this.partial.toDecimal(p)) || !BigDecimal.isNegligible(_.mutatingSubtract(current.toDecimal(p), new BigDecimal.integer(1)), this.partial.toDecimal(p)))
+            this.preciseTo = Settings.PRECISION;
+        }
+       return this.partial.toDecimal(p);
     };
     return g;
 }
@@ -250,6 +319,9 @@ BigDecimalGenerator.fromInfiniteSeries = function(accumulated, preciseTo, genera
 For functions that cannot return finite decimals, infinite series or infinite products should be used to provide decimal values when PARSE2NUMBER or evaluate is called.
 
 For example:
+```diff
+
+```
 ```diff
         this.mutatingPow = function(a, b) { 
                 ...
