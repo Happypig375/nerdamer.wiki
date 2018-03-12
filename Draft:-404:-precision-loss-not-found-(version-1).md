@@ -106,8 +106,8 @@ BigDecimal.equateExponents = function(a, b) {
 };
 
 //Equality and comparison
-BigDecimal.areCloseEnough = function(n1, n2) {
-    var a = n1.clone(), b = n2.clone(), p = Settings.PRECISION;
+BigDecimal.areCloseEnough = function(n1, n2, p /*precision*/) {
+    var a = n1.clone(), b = n2.clone();
     if(p < 0) { //significant figures
         BigDecimal.setSigFigs(a, -p);
         BigDecimal.setSigFigs(b, -p);
@@ -125,10 +125,9 @@ BigDecimal.areCloseEnough = function(n1, n2) {
 }
 
 //For the following...
-BigDecimal.isNegligible = function(n, ref, safety) {
-    var p = Settings.PRECISION;
+BigDecimal.isNegligible = function(n, ref, p /*precision*/, safety) {
     if(p < 0 && +ref) { //significant figures
-        BigDecimal.scaleToExponent(n, ref.exponent + p - safety);
+        BigDecimal.scaleToExponent(n, ref.exponent.add(p - safety));
     } else { //decimal places
         BigDecimal.scaleToExponent(n, p + safety);
     }
@@ -152,15 +151,10 @@ BigDecimals should be able to be constructed from an infinite series or an infin
 /**
  * Creates a BigDecimal from an infinite series.
  * 
- * @param {Symbol} generalTerm - The general term to be substituted
- * @param {Symbol} variable - The variable to be substituted with the index of each term
- * @param {bigInt} i - The lower bound of the infinite series, defaults to 0
- * @returns {BigDecimal}
- */
-BigDecimal.fromInfiniteSeries = function(generalTerm, variable, i) {
+ * @param {Symbol} generalTiteSeries = function(generalTerm, variable, i, p) {
     i = i || bigInt.zero;
     var current, decimal = new BigDecimal(bigInt.zero, bigInt.zero);
-    while(!BigDecimal.isNegligible(current, decimal, 3)) {
+    while(!BigDecimal.isNegligible(current, decimal, p, 3)) {
         //store previous state
         prev = decimal;
         
@@ -178,12 +172,14 @@ BigDecimal.fromInfiniteSeries = function(generalTerm, variable, i) {
  * @param {Symbol} generalTerm - The general term to be substituted
  * @param {Symbol} variable - The variable to be substituted with the index of each term
  * @param {bigInt} i - The lower bound of the infinite product, defaults to 1
+ * @param {Number} p - Precision of resulting BigDecimal,
+ * interpreted as significant figures if negative and decimal places otherwise
  * @returns {BigDecimal}
  */
-BigDecimal.fromInfiniteProduct = function(generalTerm, variable, i) {
+BigDecimal.fromInfiniteProduct = function(generalTerm, variable, i, p) {
     i = i || bigInt.one;
     var current, decimal = new BigDecimal(bigInt.one, bigInt.zero);
-    while(!BigDecimal.isNegligible(_.mutatingSubtract(current, 1), decimal, 6)) {
+    while(!BigDecimal.isNegligible(current, decimal, p, 6) || !BigDecimal.isNegligible(_.mutatingSubtract(current, 1), decimal, p, 6)) {
         //store previous state
         prev = decimal;
         
@@ -212,9 +208,45 @@ BigDecimal.integer = function(int) { return new BigDecimal(bigInt(int), bigInt.z
     };
 ```
 
-By the way, all calls like `_.parse("1")` or `new Symbol(1)` should be replaced with `Symbol.integer(1)`.
+By the way, all calls like `_.parse('1')` or `new Symbol(1)` should be replaced with `Symbol.integer(1)`.
 
-## 7. Using infinite series and infinite products
+## 7. Optimizations for constants
+For constants like pi and e, I suggest a BigDecimalGenerator structure:
+```js
+function BigDecimalGenerator(accumulated, preciseTo, generalTerm, variable, i) {
+    function err() {
+        throw new Error('Constructor was called directly!');
+    }
+    if(!this instanceof BigDecimalGenerator) err();
+
+    this.accumulated = accumulated;
+    this.preciseTo = preciseTo;
+    this.generalTerm = generalTerm;
+    this.variable = variable;
+    this.i = i;
+    this.generate = err;
+}
+
+/**
+ * Creates a BigDecimal from an infinite series.
+ * 
+ * @param {Frac} accumulated - The current accumulated value of the infinite series
+ * @param {Number} preciseTo - The number of decimals that this number is accurate to
+ * @param {Symbol} generalTerm - The general term to be substituted
+ * @param {Symbol} variable - The variable to be substituted with the index of each term
+ * @param {bigInt} i - The lower bound of the infinite product, defaults to 1
+ * interpreted as significant figures if negative and decimal places otherwise
+ * @returns {BigDecimal}
+ */
+BigDecimalGenerator.fromInfiniteSeries = function(accumulated, preciseTo, generalTerm, variable, i) {
+    var g = new BigDecimalGenerator(accumulated, preciseTo, generalTerm, variable, i);
+    g.generate = function(precision) {
+        if(this.preciseTo > precision) return _.mutableDivide(BigDecimal.integer(accumulated.num), BigDecimal.integer(accumulated.den))
+    };
+    return g;
+}
+
+## 8. Using infinite series and infinite products
 For functions that cannot return finite decimals, infinite series or infinite products should be used to provide decimal values when PARSE2NUMBER or evaluate is called.
 
 For example:
@@ -235,14 +267,14 @@ For example:
 ```
 Maybe the Parser should special-case e^*something* and call exp to speed up calculations.
 
-## 8. Initial functions to implement
+## 9. Initial functions to implement
 
-## 9. Exposing the API to Expression
+## 10. Exposing the API to Expression
 
-## 10. LaTeX representation
+## 11. LaTeX representation
 
-## 11. External math functions but with arbitrary precision
+## 12. External math functions but with arbitrary precision
 
-## 12. Interoperability with buildFunction
+## 13. Interoperability with buildFunction
 
-## 13. Related issues
+## 14. Related issues
