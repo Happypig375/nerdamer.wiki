@@ -239,6 +239,10 @@ Maybe the Parser should special-case e^*something* and call exp to speed up calc
 
 ## 9. Exposing the API to Expression
 
-## 10. Interoperability with buildFunction
+## 10. LaTeX representation
 
-## 11. Related issues
+## 11. External math functions but with arbitrary precision
+
+## 12. Interoperability with buildFunction
+
+## 13. Related issues
