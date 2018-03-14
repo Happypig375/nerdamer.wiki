@@ -34,6 +34,8 @@ function BigDecimal(mantissa, exponent) {
 ```
 This is the classical structure of every real number data type out there. The mantissa and the exponent store bigInts to achieve arbitrary precision.
 
+The precision of calculations will be specified at Settings.PRECISION, with negative meaning number of significant figures, and number of decimal places otherwise.
+
 ## 5. Reusing Parser operations
 Currently the Parser operations support Symbols, Vectors and Matrices. I propose that BigDecimals should also be supported.
 
@@ -165,13 +167,18 @@ Requires Frac.toDecimal to return a BigDecimal and this:
 +                   default:
 +                       throw new Error('Symbol is not numeric!');
 +               }
-            Settings.precision = prec;
++           var prevPrec = Settings.PRECISION;
+-           Settings.precision = prec;
++           Settings.PRECISION = prec;
             var dec = text(this.symbol, 'decimals');
-            Settings.precision = undefined;
+-           Settings.precision = undefined;
++           Settings.PRECISION = prevPrec;
             return dec;
         },
 ```
+
 #### Frac.toDecimal should also have the second argument specified in the argument list to avoid misaligned new arguments later on.
+#### Frac.toDecimal should support negative precision, aka significant figures.
 
 ```js
 /**
@@ -187,7 +194,7 @@ BigDecimal.fromInfiniteSeries = function(generalTerm, variable, i) {
     var current, decimal = new BigDecimal(bigInt.zero, bigInt.zero), p = BigDecimal.getSafePrecision();
     while(!BigDecimal.isNegligible(current, decimal)) {
         //add current term
-        _.mutatingAdd(decimal, current = generalTerm.sub(variable, new Symbol.integer(i)).toDecimal(p));
+        _.mutatingAdd(decimal, current = generalTerm.sub(variable, new Symbol.Integer(i)).toDecimal(p));
         
         //advance index by one
         i = i.next();
@@ -207,7 +214,7 @@ BigDecimal.fromInfiniteProduct = function(generalTerm, variable, i) {
     var current, decimal = new BigDecimal(bigInt.one, bigInt.zero), p = BigDecimal.getSafePrecision();
     while(!BigDecimal.isNegligible(current, decimal) || !BigDecimal.isNegligible(_.mutatingSubtract(current, 1), decimal)) {
         //multiply current term
-        _.mutatingMultiply(decimal, current = generalTerm.sub(variable, new Symbol.integer(i)).toDecimal(p));
+        _.mutatingMultiply(decimal, current = generalTerm.sub(variable, new Symbol.Integer(i)).toDecimal(p));
         
         //advance index by one
         i = i.next();
@@ -215,69 +222,71 @@ BigDecimal.fromInfiniteProduct = function(generalTerm, variable, i) {
 }
 ```
 ```js
-BigDecimal.integer = function(int) { return new BigDecimal(bigInt(int), bigInt.zero); };
-BigDecimal.integer.prototype = BigDecimal.prototype;
+BigDecimal.Integer = function(int) { return new BigDecimal(bigInt(int), bigInt.zero); };
+BigDecimal.Integer.prototype = BigDecimal.prototype;
 ```
 ```js
-    Symbol.integer = function(int) {
+    Symbol.Integer = function(int) {
         this.group = N;
         this.value = CONST_HASH; 
-        this.multiplier = new Frac.integer(int);
+        this.multiplier = new Frac.Integer(int);
     };
-    Symbol.integer.prototype = Symbol.prototype;
+    Symbol.Integer.prototype = Symbol.prototype;
 ```
 ```js
-    Frac.integer = function(int) {
+    Frac.Integer = function(int) {
         this.num = bigInt(int);
         this.den = bigInt.one;
     };
-    Frac.integer.prototype = Frac.prototype;
+    Frac.Integer.prototype = Frac.prototype;
 ```
 
-By the way, all calls like `_.parse('1')` or `new Symbol(1)` should be replaced with `Symbol.integer(1)`.
+By the way, all calls like `_.parse('1')` or `new Symbol(1)` should be replaced with `Symbol.Integer(1)`.
 
 ## 7. Optimizations for constants
 For constants like pi and e, I suggest a BigDecimalGenerator structure:
 ```js
-function BigDecimalGenerator(partial, preciseTo, generalTerm, variable, i) {
+function BigDecimalGenerator(generalTerm, variable, i, partial, preciseTo) {
     function err() {
         throw new Error('The constructor of BigDecimalGenerator was called directly!');
     }
     if(!this instanceof BigDecimalGenerator) err();
 
-    this.partial = partial;
-    this.preciseTo = preciseTo;
     this.generalTerm = generalTerm;
     this.variable = variable;
     this.i = i;
+    this.partial = partial;
+    this.preciseTo = preciseTo;
     this.generate = err;
 }
 
 /**
  * Creates a BigDecimalGenerator from an infinite series with a partial sum.
  * 
- * @param {Frac} partialSum - The current partial sum of the infinite series
- * @param {Number} preciseTo - The number of decimals that this partial sum is accurate to
  * @param {Symbol} generalTerm - The general term to be substituted if a more accurate value is requested
  * @param {Symbol} variable - The variable to be substituted with the index of each term
  * @param {bigInt} i - The index of the last term of the partial sum
+ * @param {Frac} partialSum - The current partial sum of the infinite series
+ * @param {Number} preciseTo - The number of decimals that this partial sum is accurate to
  * @returns {BigDecimalGenerator}
  */
-BigDecimalGenerator.fromInfiniteSeries = function(partialSum, preciseTo, generalTerm, variable, i) {
-    var g = new BigDecimalGenerator(partialSum, preciseTo, generalTerm, variable, i);
-    g.generate = function() {
-        if(this.preciseTo < Settings.PRECISION) {
+BigDecimalGenerator.fromInfiniteSeries = function(generalTerm, variable, i, partialSum, preciseTo) {
+    var g = new BigDecimalGenerator(generalTerm, variable, i, partialSum, preciseTo);
+    g.generate = function(ref) {
+        var prec = Settings.PRECISION;
+        
+        if(this.preciseTo < prec) {
             var p = BigDecimal.getSafePrecision(), current;
             do {
                 //add current term
-                this.partial = this.partial.add(current = this.generalTerm.sub(this.variable, new Symbol.integer(this.i)));
+                this.partial = this.partial.add(current = this.generalTerm.sub(this.variable, new Symbol.Integer(this.i)));
                 //Or if mutating Parser operations support Fracs: 
-                //_.mutatingAdd(this.partial, current = this.generalTerm.sub(this.variable, new Symbol.integer(this.i)));
+                //_.mutatingAdd(this.partial, current = this.generalTerm.sub(this.variable, new Symbol.Integer(this.i)));
         
                 //advance index by one
                 this.i = this.i.next();
             } while(!BigDecimal.isNegligible(current.toDecimal(p), this.partial.toDecimal(p)))
-            this.preciseTo = Settings.PRECISION;
+            this.preciseTo = prec;
         }
        return this.partial.toDecimal(p);
     };
@@ -287,57 +296,148 @@ BigDecimalGenerator.fromInfiniteSeries = function(partialSum, preciseTo, general
 /**
  * Creates a BigDecimalGenerator from an infinite product with a partial product.
  * 
- * @param {Frac} partialProduct - The current partial product of the infinite product
- * @param {Number} preciseTo - The number of decimals that this partial product is accurate to
  * @param {Symbol} generalTerm - The general term to be substituted if a more accurate value is requested
  * @param {Symbol} variable - The variable to be substituted with the index of each term
  * @param {bigInt} i - The index of the last term of the partial product
+ * @param {Frac} partialProduct - The current partial product of the infinite product
+ * @param {Number} preciseTo - The number of decimals that this partial product is accurate to
  * @returns {BigDecimalGenerator}
  */
-BigDecimalGenerator.fromInfiniteProduct = function(partialProduct, preciseTo, generalTerm, variable, i) {
-    var g = new BigDecimalGenerator(partialProduct, preciseTo, generalTerm, variable, i);
+BigDecimalGenerator.fromInfiniteProduct = function(generalTerm, variable, i, partialProduct, preciseTo) {
+    var g = new BigDecimalGenerator(generalTerm, variable, i, partialProduct, preciseTo);
     g.generate = function() {
         if(this.preciseTo < Settings.PRECISION) {
             var p = BigDecimal.getSafePrecision(), current;
             do {
                 //multiply current term
-                this.partial = this.partial.multiply(current = this.generalTerm.sub(this.variable, new Symbol.integer(this.i)));
+                this.partial = this.partial.multiply(current = this.generalTerm.sub(this.variable, new Symbol.Integer(this.i)));
                 //Or if mutating Parser operations support Fracs: 
-                //_.mutatingMultiply(this.partial, current = this.generalTerm.sub(this.variable, new Symbol.integer(this.i)));
+                //_.mutatingMultiply(this.partial, current = this.generalTerm.sub(this.variable, new Symbol.Integer(this.i)));
         
                 //advance index by one
                 this.i = this.i.next();
-            } while(!BigDecimal.isNegligible(current.toDecimal(p), this.partial.toDecimal(p)) || !BigDecimal.isNegligible(_.mutatingSubtract(current.toDecimal(p), new BigDecimal.integer(1)), this.partial.toDecimal(p)))
+            } while(!BigDecimal.isNegligible(current.toDecimal(p), this.partial.toDecimal(p)) || !BigDecimal.isNegligible(_.mutatingSubtract(current.toDecimal(p), new BigDecimal.Integer(1)), this.partial.toDecimal(p)))
             this.preciseTo = Settings.PRECISION;
         }
        return this.partial.toDecimal(p);
     };
     return g;
 }
+```
 
 ## 8. Using infinite series and infinite products
 For functions that cannot return finite decimals, infinite series or infinite products should be used to provide decimal values when PARSE2NUMBER or evaluate is called.
 
+I propose that the Math2 object be splitted:
+MathI for integer functions using bigInt as input and output
+MathF for fractional functions using Frac as input and output
+MathD for decimal functions using BigDecimal as input and output
+
+Maybe the complex object could be renamed to MathC too.
+
+This avoids the current near-spaghetti code that mixes logic when an integer is encountered and fraction is encountered.
+
 For example:
 ```diff
-
+@@ -818 +818 @@
+        evaluate = Utils.evaluate = function (symbol) {
+            return block('PARSE2NUMBER', function() {
+                return _.parse(symbol);
+            }, true);
+        },
+        convertToVector = Utils.convertToVector = function(x) {
+            if(isArray(x)) {
+                var vector = new Vector([]);
+                for(var i=0; i<x.length; i++) 
+                    vector.elements.push(convertToVector(x[i]));
+                return vector;
+            }
+            //Ensure that a nerdamer ready object is returned
+            if(!isSymbol(x))
+                return _.parse(x);
+            return x;
+        },
+        //bigInt math
++       MathI = {
++           factorial: function(x) {
++               if(x.isNegative())
++                   throw new Error('factorial not defined for negative numbers');
++               var retval = bigInt[1];
++               for (var i = bigInt[2]; i.leq(x); i = i.next()) retval = retval.multiply(i);
++               return retval;
++           },
++           //double factorial
++           dfactorial: function(x) {
++               // If x = even then n = x/2 else n = (x+1)/2
++               var n = x.isEven() ? x.divide(2) : x.add(1).divide(2); 
++               //the return value
++               var r = new Frac.Integer(1);
++               //start the loop
++               if(x.isEven())
++                   for(var i = bigInt[1]; i.leq(n); i = i.next())
++                       r = r.multiply(new Frac.Integer(2).multiply(new Frac.Integer(i)));
++               else
++                   for(var i = bigInt[1]; i.leq(n); i = i.next())
++                       r = r.multiply(new Frac.Integer(2).multiply(new Frac.Integer(i)).subtract(new Frac.Integer(1)));
++               //done
++               return r;
++           }
++       },
++       //More precise than built-in Math object
++       MathD = {
++           PI: BigDecimalGenerator.fromInfiniteSeries(_.parse('2k!/(2k+1)!!'), new Symbol('k'), bigInt[100], Frac.quick('69857222584256563248421626232855718905618239601272387446360031947601767526320570368','22236244569910437892880691136109856086794490658698290303471308035343578465879432175'), 30),
++           E: BigDecimalGenerator.fromInfiniteSeries(_.parse('(3-4k^2)/(2k+1)!'), new Symbol('k'), bigInt[30], Frac.quick('41810487026297450678630938607562589344797971920562745147744661141255717033116978111','15381218602340145418207782187170461431091046332970787972709270893363200000000000000'), 83),
++           SQRT2: BigDecimalGenerator.fromInfiniteSeries(_.parse('(2k+1)!/(2^(3k+1)k!^2)'), new Symbol('k'), bigInt[105], Frac.quick('11799772793954915567626029419139823535513556097082996259637480088230036296369382361445481881759','8343699359066055009355553539724812947666814540455674882605631280555545803830627148527195652096'), 30),
++           SQRT1_2: BigDecimalGenerator.fromInfiniteSeries(_.parse('(2k+1)!/(2^(3k+2)k!^2)'), new Symbol('k'), bigInt[105], Frac.quick('11799772793954915567626029419139823535513556097082996259637480088230036296369382361445481881759','16687398718132110018711107079449625895333629080911349765211262561111091607661254297054391304192'), 31)
++       },
+        //This object holds additional functions for nerdamer. Think of it as an extension of the Math object.
+        //I really don't like touching objects which aren't mine hence the reason for Math2. The names of the 
+        //functions within are pretty self-explanatory.
+        Math2 = {
+@@ -904 @@
+            },
+-           //factorial
+-           bigfactorial: function(x) {
+-               var retval = new Frac(1);
+-               for (var i = 2; i <= x; i++) 
+-                   retval = retval.multiply(new Frac(i));
+-               return retval;
+-           },
+            //https://en.wikipedia.org/wiki/Logarithm#Calculation
+@@ -927 @@
+                    retval = retval.add(r);
+                    
+                }
+                return retval.multiply(new Frac(2));
+            },
+-           //the factorial function but using the big library instead
+-           factorial: function(x) {
+-               if(x < 0)
+-                   throw new Error('factorial not defined for negative numbers');
+-               var retval=1;
+-               for (var i = 2; i <= x; i++) retval = retval * i;
+-               return retval;
+-           },
+-           //double factorial
+-           dfactorial: function(x) {
+-               var even = x % 2 === 0;
+-               // If x = even then n = x/2 else n = (x-1)/2
+-               var n = even ? x/2 : (x+1)/2; 
+-               //the return value
+-               var r = new Frac(1);
+-               //start the loop
+-               if(even)
+-                   for(var i=1; i<=n; i++)
+-                       r = r.multiply(new Frac(2).multiply(new Frac(i)));
+-               else
+-                   for(var i=1; i<=n; i++)
+-                       r = r.multiply(new Frac(2).multiply(new Frac(i)).subtract(new Frac(1)));
+-               //done
+-               return r;
+-            },
+            GCD: function() {
+                var args = arrayUnique([].slice.call(arguments)
 ```
-```diff
-        this.mutatingPow = function(a, b) { 
-                ...
-                if(aIsConstant && bIsConstant && a.equals(0) && b.lessThan(0))
-                    throw new UndefinedError('Division by zero is not allowed!');
-                
-+               if(Settings.PARSE2NUMBER && a.equals('e') /*Yes, I know this condition is impossible*/) {
-+                   return BigDecimal.fromInfiniteSeries(_.parse('x^n/n!').sub(new Symbol('x'), b), new Symbol('n'));
-+               }
-                
-                //compute imaginary numbers right away
-                if(Settings.PARSE2NUMBER && aIsConstant && bIsConstant && a.sign() < 0 && evenFraction(b)) { 
-                ...
-        };
-```
-Maybe the Parser should special-case e^*something* and call exp to speed up calculations.
 
 ## 9. Initial functions to implement
 
