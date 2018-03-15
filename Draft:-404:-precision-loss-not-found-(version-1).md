@@ -37,30 +37,7 @@ This is the classical structure of every real number data type out there. The ma
 
 The precision of calculations will be specified at Settings.PRECISION, with negative meaning number of significant figures, and number of decimal places otherwise.
 
-## 5. Reusing Parser operations
-Currently the Parser operations support Symbols, Vectors and Matrices. I propose that BigDecimals should also be supported.
-
-For example:
-```diff
-        this.multiply = function(a, b) { 
-+           if (a instanceof BigDecimal && b instanceof BigDecimal) {
-+               return new BigDecimal(a.mantissa.multiply(b.mantissa), a.exponent.multiply(b.exponent));
-+           }
-            return _.mutatingMultiply(a.clone(), b.clone());
-        };
-```
-```diff
-        this.mutatingMultiply = function(a, b) { 
-+           if (a instanceof BigDecimal && b instanceof BigDecimal) {
-+               a.mantissa = a.mantissa.multiply(b.mantissa);
-+               a.exponent = a.exponent.multiply(b.exponent));
-+               return a;
-+           }
-            ...
-        }
-```
-
-Here are some functions to help out inside the Parser's implementation:
+Here are some functions to help out inside the arithmetic functions:
 ```js
 //To avoid rounding errors as much as possible
 BigDecimal.getSafePrecision = function() { return Settings.PRECISION + (Settings.PRECISION < 0 ? -3 : 3); };
@@ -141,6 +118,52 @@ BigDecimal.isNegligible = function(n, ref) {
 };
 ```
 
+## 5. Reusing Parser operations
+Currently the Parser operations support Symbols, Vectors and Matrices. I propose that BigDecimals, Fracs and bigInts should also be supported.
+
+For example:
+```js
+        this.multiply = function(a, b) { 
+            return _.mutatingMultiply(a.clone(), b.clone());
+        };
+```
+
+### 5.1. BigDecimals
+Add checks for BigDecimals, e.g.
+```diff
+        this.mutatingMultiply = function(a, b) { 
++           if (a instanceof BigDecimal) {
++               if (b instanceof Symbol) b = b.toDecimal(Settings.PRECISION);
++               if (b instanceof BigDecimal) {
++                   a.mantissa = a.mantissa.multiply(b.mantissa);
++                   a.exponent = a.exponent.multiply(b.exponent);
++                   return a;
++               }
++           }
+@@ @@ Omitted code
+        }
+```
+
+### 5.2. Fracs
+Just let it call the instance functions, and convert them to BigDecimals if the other argument is BigDecimal.
+```diff
+        this.mutatingMultiply = function(a, b) { 
+            if (a instanceof BigDecimal) {
+-               if (b instanceof Symbol) b = b.toDecimal(Settings.PRECISION);
++               if (b instanceof Symbol || b instanceof Frac) b = b.toDecimal(Settings.PRECISION);
+                if (b instanceof BigDecimal) {
+                    a.mantissa = a.mantissa.multiply(b.mantissa);
+                    a.exponent = a.exponent.multiply(b.exponent);
+                    return a;
+                }
+            }
++           if (a instanceof Frac) {
++               return 
++           }
+@@ @@ Omitted code
+        }
+```
+
 #### Alternative 1
 Define all methods on Symbol as mutating and all methods on Parser as non-mutating.
 After restructuring, `a.add(b)` would mutate a and `_.add(a, b)` would return a new Symbol for Symbols a and b.
@@ -149,8 +172,6 @@ After restructuring, `a.add(b)` would mutate a and `_.add(a, b)` would return a 
 Like Alternative 1 but the other way around. `a.add(b)` would return a new Symbol while `_.add(a, b)` would mutate a.
 
 Note that both alternatives require rewriting of all code from Section 5 onwards.
-
-#### Maybe Frac should reuse Parser operations too.
 
 ## 6. Constructing via infinite series or infinite products
 BigDecimals should be able to be constructed from an infinite series or an infinite product.
