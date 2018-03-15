@@ -23,6 +23,7 @@ add: function(a, b) {
     return _.mutatingAdd(a.clone(), b.clone());
 }
 ```
+The SAFE flag of Settings and blocks of SAFE code can now be removed.
 
 ## 4. The BigDecimal structure
 ```js
