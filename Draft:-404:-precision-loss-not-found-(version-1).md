@@ -323,6 +323,35 @@ BigDecimalGenerator.fromInfiniteProduct = function(generalTerm, variable, i, par
     };
     return g;
 }
+
+/**
+ * Creates a BigDecimalGenerator from an infinite series where each term depends on the previous term and a partial sum.
+ * 
+ * @param {Symbol} generalTerm - The general term to be substituted if a more accurate value is requested
+ * @param {Symbol} variable - The variable to be substituted with the previous term in each term
+ * @param {Frac} partialProduct - The current partial sum of the infinite series
+ * @param {Number} preciseTo - The number of decimals that this partial sum is accurate to
+ * @returns {BigDecimalGenerator}
+ */
+BigDecimalGenerator.fromBootstrapSeries(generalTerm, variable, partialSum, preciseTo) {
+    var g = new BigDecimalGenerator(generalTerm, variable, undefined, partialSum, preciseTo);
+    g.generate = function(ref) {
+        var prec = Settings.PRECISION;
+        
+        if(this.preciseTo < prec) {
+            var p = BigDecimal.getSafePrecision(), current;
+            do {
+                //add current term
+                this.partial = this.partial.add(current = this.generalTerm.sub(this.variable, new Symbol.Integer(this.partial)));
+                //Or if mutating Parser operations support Fracs: 
+                //_.mutatingAdd(this.partial, current = this.generalTerm.sub(this.variable, new Symbol.Integer(this.partial)));
+            } while(!BigDecimal.isNegligible(current.toDecimal(p), this.partial.toDecimal(p)))
+            this.preciseTo = prec;
+        }
+       return this.partial.toDecimal(p);
+    };
+    return g;
+}
 ```
 
 ## 8. Using infinite series and infinite products
@@ -388,7 +417,10 @@ For example:
 +           PI: BigDecimalGenerator.fromInfiniteSeries(_.parse('2k!/(2k+1)!!'), new Symbol('k'), bigInt[100], Frac.quick('69857222584256563248421626232855718905618239601272387446360031947601767526320570368','22236244569910437892880691136109856086794490658698290303471308035343578465879432175'), 30),
 +           E: BigDecimalGenerator.fromInfiniteSeries(_.parse('(3-4k^2)/(2k+1)!'), new Symbol('k'), bigInt[30], Frac.quick('41810487026297450678630938607562589344797971920562745147744661141255717033116978111','15381218602340145418207782187170461431091046332970787972709270893363200000000000000'), 83),
 +           SQRT2: BigDecimalGenerator.fromInfiniteSeries(_.parse('(2k+1)!/(2^(3k+1)k!^2)'), new Symbol('k'), bigInt[105], Frac.quick('11799772793954915567626029419139823535513556097082996259637480088230036296369382361445481881759','8343699359066055009355553539724812947666814540455674882605631280555545803830627148527195652096'), 30),
-+           SQRT1_2: BigDecimalGenerator.fromInfiniteSeries(_.parse('(2k+1)!/(2^(3k+2)k!^2)'), new Symbol('k'), bigInt[105], Frac.quick('11799772793954915567626029419139823535513556097082996259637480088230036296369382361445481881759','16687398718132110018711107079449625895333629080911349765211262561111091607661254297054391304192'), 31)
++           SQRT1_2: BigDecimalGenerator.fromInfiniteSeries(_.parse('(2k+1)!/(2^(3k+2)k!^2)'), new Symbol('k'), bigInt[105], Frac.quick('11799772793954915567626029419139823535513556097082996259637480088230036296369382361445481881759','16687398718132110018711107079449625895333629080911349765211262561111091607661254297054391304192'), 31),
++           exp: function(x) {
++               return BigDecimal.fromInfiniteSeries('x^k/k!', new Symbol('k'));
++           }
 +       },
         //This object holds additional functions for nerdamer. Think of it as an extension of the Math object.
         //I really don't like touching objects which aren't mine hence the reason for Math2. The names of the 
