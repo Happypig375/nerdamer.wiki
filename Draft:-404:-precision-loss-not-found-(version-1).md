@@ -23,6 +23,7 @@ add: function(a, b) {
     return _.mutatingAdd(a.clone(), b.clone());
 }
 ```
+
 The SAFE flag of Settings and blocks of SAFE code can now be removed.
 
 ## 4. The BigDecimal structure
@@ -145,7 +146,7 @@ Add checks for BigDecimals, e.g.
 ```
 
 ### 5.2. Fracs
-Just let it call the instance functions, and convert them to BigDecimals if the other argument is BigDecimal.
+Move all instance functions to Parser, and convert them to BigDecimals if the other argument is BigDecimal.
 ```diff
         this.mutatingMultiply = function(a, b) { 
             if (a instanceof BigDecimal) {
@@ -158,17 +159,135 @@ Just let it call the instance functions, and convert them to BigDecimals if the 
                 }
             }
 +           if (a instanceof Frac) {
-+               return 
++               if (b instanceof BigDecimal) return _.mutatingMultiply(b, a);
++               if (b instanceof Frac) {
++                   var n1 = a.den, n2 = b.den;
++                   var a = a.num, b = b.num;
++                   if(n1.equals(n2)) {
++                       a.num = a.add(b);
++                   }
++                   else {
++                       a.num = a.multiply(n2).add(b.multiply(n1));
++                       a.den = n1.multiply(n2);
++                   }
++                   return a.simplify();
++               }
++               if (b instanceof Symbol) return _.mutatingMultiply(a, new Symbol(b));
 +           }
-@@ @@ Omitted code
+@@ @@ Frac.prototype = {
+-       neg: function() {
+-           this.num = this.num.multiply(-1);
+-           return this;
+-       },
+-       add: function(m) { 
+-           var n1 = this.den, n2 = m.den, c = this.clone();
+-           var a = c.num, b = m.num;
+-           if(n1.equals(n2)) {
+-               c.num = a.add(b);
+-           }
+-           else {
+-               c.num = a.multiply(n2).add(b.multiply(n1));
+-               c.den = n1.multiply(n2);
+-           }
+-           return c.simplify();
+-       },
+@@ @@
+    function Symbol(obj) { 
+        var isInfinity = obj === 'Infinity';
+        //this enables the class to be instantiated without the new operator
+        if(!(this instanceof Symbol)) { 
+            return new Symbol(obj); 
+        };
+        //define numeric symbols
+-       if(/^(\-?\+?\d+)\.?\d*e?\-?\+?\d*/i.test(obj)) { 
++       if(obj instanceof Frac || /^(\-?\+?\d+)\.?\d*e?\-?\+?\d*/i.test(obj)) { 
+            this.group = N;
+            this.value = CONST_HASH; 
+            this.multiplier = new Frac(obj);
         }
 ```
 
-#### Alternative 1
+### 5.3. bigInts
+May not need to actually mutate the arguments, see Section 5.5.
+I am not going to include the to-be-large diff here, but here is a few helper functions:
+```js
+BigDecimal.integer = function(int) { return new BigDecimal(bigInt(int), bigInt.zero); };
+```
+```diff
+    function Symbol(obj) { 
+        var isInfinity = obj === 'Infinity';
+        //this enables the class to be instantiated without the new operator
+        if(!(this instanceof Symbol)) { 
+            return new Symbol(obj); 
+-       };
++       }
++       if(obj instanceof Symbol) return obj;
+```
+```js
+    Symbol.integer = function(int) {
+        var s = new Symbol();
+        s.group = N;
+        s.value = CONST_HASH; 
+        s.multiplier = Frac.integer(int);
+        return s;
+    };
+```
+```js
+    Frac.integer = function(int) {
+        var f = new Frac();
+        f.num = bigInt(int);
+        f.den = bigInt.one;
+        return f;
+    };
+```
+
+By the way, all calls like `_.parse('1')` or `new Symbol(1)` should be replaced with `Symbol.integer(1)`.
+
+### 5.4. Numbers
+These are easy: Just use JavaScript operators or use Math functions.
+For conversion to Fracs, Symbols or BigDecimals
+May not need to actually mutate the arguments, see Section 5.5.
+
+### 5.5. Determinism of the mutated argument of mutating operations
+
+If we want the mutating behaviour be deterministic:
+    The argument which is mutated should be determined by:
+    1. The broadest numeric data type: bigInt < Number < Frac < Symbol (with no variables) < BigDecimal |
+                                       bigInt < Number < Frac < Symbol (all groups)
+    2. The first argument if both arguments are of the same type.
+    
+    (choose one)
+    a.  When the arguments are NOT mutated despite using the mutating operations:
+        The argument to be mutated is of type bigInt or Number.
+        In this case, `variable = _.mutatingMultiply(variable, ...)` cannot be reduced to `_.mutatingMultiply(variable, ...)`. (preferred)
+    b.  Force mutation of bigInts by copying the implementation inside BigInteger.js, and force mutation of Numbers by using Number wrappers and converting every === on Numbers to ==:
+```js
+var a = { value: 1, valueOf: function() { return this.value; } };
+a == 1; //true
+```
+    Pros: Further reduce the number of clone()s.
+          Enables the Parser operations to be further restructured to e.g. `_.add(a, b, mutate)`.
+    Cons: Need to remember the rules of mutation;
+          One small change in these operations can result in a lot of failing unit tests
+
+If we want the mutating behaviour to be non-deterministic:
+    All uses of mutating operations must be in the form `variable = _.mutatingMultiply(variable, ...)`.
+    Pros: No need to remember the rules of mutation.
+    Cons: Need to remember a lot of rules;
+          One small change in these operations can result in a lot of failing unit tests
+
+When a BigDecimal is operated with a Symbol with variables,
+    (choose one)
+    a. the Symbol is mutated with its group set to D (a new group) and disallowed to operate with other symbols; or
+    b. the Symbol is mutated with its group set to DN (e.g. 2.33e2), DS (e.g. x^2.33e2), DEX (e.g. 2.332^x), etc. and are dealt separately; or
+    c. a new DecimalSymbol is introduced as the return type and disallowed to operate with other symbols, not mutating any of the arguments; or
+    d. the multiplier or power of the Symbol is assigned a BigDecimal and its group changed accordingly (need to go through checking that all code looking for Symbols will work).
+
+### 5.6. Alternative 1
 Define all methods on Symbol as mutating and all methods on Parser as non-mutating.
 After restructuring, `a.add(b)` would mutate a and `_.add(a, b)` would return a new Symbol for Symbols a and b.
 
-#### Alternative 2
+### 5.7. Alternative 2
 Like Alternative 1 but the other way around. `a.add(b)` would return a new Symbol while `_.add(a, b)` would mutate a.
 
 Note that both alternatives require rewriting of all code from Section 5 onwards.
@@ -216,7 +335,7 @@ BigDecimal.fromInfiniteSeries = function(generalTerm, variable, i) {
     var current, decimal = new BigDecimal(bigInt.zero, bigInt.zero), p = BigDecimal.getSafePrecision();
     while(!BigDecimal.isNegligible(current, decimal)) {
         //add current term
-        _.mutatingAdd(decimal, current = generalTerm.sub(variable, new Symbol.Integer(i)).toDecimal(p));
+        _.mutatingAdd(decimal, current = generalTerm.sub(variable, Symbol.integer(i)).toDecimal(p));
         
         //advance index by one
         i = i.next();
@@ -236,34 +355,13 @@ BigDecimal.fromInfiniteProduct = function(generalTerm, variable, i) {
     var current, decimal = new BigDecimal(bigInt.one, bigInt.zero), p = BigDecimal.getSafePrecision();
     while(!BigDecimal.isNegligible(current, decimal) || !BigDecimal.isNegligible(_.mutatingSubtract(current, 1), decimal)) {
         //multiply current term
-        _.mutatingMultiply(decimal, current = generalTerm.sub(variable, new Symbol.Integer(i)).toDecimal(p));
+        _.mutatingMultiply(decimal, current = generalTerm.sub(variable, Symbol.integer(i)).toDecimal(p));
         
         //advance index by one
         i = i.next();
     }
 }
 ```
-```js
-BigDecimal.Integer = function(int) { return new BigDecimal(bigInt(int), bigInt.zero); };
-BigDecimal.Integer.prototype = BigDecimal.prototype;
-```
-```js
-    Symbol.Integer = function(int) {
-        this.group = N;
-        this.value = CONST_HASH; 
-        this.multiplier = new Frac.Integer(int);
-    };
-    Symbol.Integer.prototype = Symbol.prototype;
-```
-```js
-    Frac.Integer = function(int) {
-        this.num = bigInt(int);
-        this.den = bigInt.one;
-    };
-    Frac.Integer.prototype = Frac.prototype;
-```
-
-By the way, all calls like `_.parse('1')` or `new Symbol(1)` should be replaced with `Symbol.Integer(1)`.
 
 ## 7. Optimizations for constants
 For constants like pi and e, I suggest a BigDecimalGenerator structure:
@@ -301,9 +399,9 @@ BigDecimalGenerator.fromInfiniteSeries = function(generalTerm, variable, i, part
             var p = BigDecimal.getSafePrecision(), current;
             do {
                 //add current term
-                this.partial = this.partial.add(current = this.generalTerm.sub(this.variable, new Symbol.Integer(this.i)));
+                this.partial = this.partial.add(current = this.generalTerm.sub(this.variable, Symbol.integer(this.i)));
                 //Or if mutating Parser operations support Fracs: 
-                //_.mutatingAdd(this.partial, current = this.generalTerm.sub(this.variable, new Symbol.Integer(this.i)));
+                //_.mutatingAdd(this.partial, current = this.generalTerm.sub(this.variable, Symbol.integer(this.i)));
         
                 //advance index by one
                 this.i = this.i.next();
@@ -332,13 +430,13 @@ BigDecimalGenerator.fromInfiniteProduct = function(generalTerm, variable, i, par
             var p = BigDecimal.getSafePrecision(), current;
             do {
                 //multiply current term
-                this.partial = this.partial.multiply(current = this.generalTerm.sub(this.variable, new Symbol.Integer(this.i)));
+                this.partial = this.partial.multiply(current = this.generalTerm.sub(this.variable, Symbol.integer(this.i)));
                 //Or if mutating Parser operations support Fracs: 
-                //_.mutatingMultiply(this.partial, current = this.generalTerm.sub(this.variable, new Symbol.Integer(this.i)));
+                //_.mutatingMultiply(this.partial, current = this.generalTerm.sub(this.variable, Symbol.integer(this.i)));
         
                 //advance index by one
                 this.i = this.i.next();
-            } while(!BigDecimal.isNegligible(current.toDecimal(p), this.partial.toDecimal(p)) || !BigDecimal.isNegligible(_.mutatingSubtract(current.toDecimal(p), new BigDecimal.Integer(1)), this.partial.toDecimal(p)))
+            } while(!BigDecimal.isNegligible(current.toDecimal(p), this.partial.toDecimal(p)) || !BigDecimal.isNegligible(_.mutatingSubtract(current.toDecimal(p), BigDecimal.integer(1)), this.partial.toDecimal(p)))
             this.preciseTo = Settings.PRECISION;
         }
        return this.partial.toDecimal(p);
@@ -364,9 +462,9 @@ BigDecimalGenerator.fromBootstrapSeries(generalTerm, variable, partialSum, preci
             var p = BigDecimal.getSafePrecision(), current;
             do {
                 //add current term
-                this.partial = this.partial.add(current = this.generalTerm.sub(this.variable, new Symbol.Integer(this.partial)));
+                this.partial = this.partial.add(current = this.generalTerm.sub(this.variable, Symbol.integer(this.partial)));
                 //Or if mutating Parser operations support Fracs: 
-                //_.mutatingAdd(this.partial, current = this.generalTerm.sub(this.variable, new Symbol.Integer(this.partial)));
+                //_.mutatingAdd(this.partial, current = this.generalTerm.sub(this.variable, Symbol.integer(this.partial)));
             } while(!BigDecimal.isNegligible(current.toDecimal(p), this.partial.toDecimal(p)))
             this.preciseTo = prec;
         }
@@ -422,14 +520,14 @@ For example:
 +               // If x = even then n = x/2 else n = (x+1)/2
 +               var n = x.isEven() ? x.divide(2) : x.add(1).divide(2); 
 +               //the return value
-+               var r = new Frac.Integer(1);
++               var r = Frac.integer(1);
 +               //start the loop
 +               if(x.isEven())
 +                   for(var i = bigInt[1]; i.leq(n); i = i.next())
-+                       r = r.multiply(new Frac.Integer(2).multiply(new Frac.Integer(i)));
++                       r = r.multiply(Frac.integer(2).multiply(Frac.integer(i)));
 +               else
 +                   for(var i = bigInt[1]; i.leq(n); i = i.next())
-+                       r = r.multiply(new Frac.Integer(2).multiply(new Frac.Integer(i)).subtract(new Frac.Integer(1)));
++                       r = r.multiply(Frac.integer(2).multiply(Frac.integer(i)).subtract(Frac.integer(1)));
 +               //done
 +               return r;
 +           }
