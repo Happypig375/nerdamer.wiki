@@ -261,7 +261,7 @@ May not need to actually mutate the arguments, see Section 5.5.
 
 ### 5.5. Determinism of the mutated argument of mutating operations
 
-If we want the mutating behaviour be deterministic:
+If we want the mutating behaviour be deterministic (preferred):
     The argument which is mutated should be determined by:
     1. The broadest numeric data type: bigInt < Number < Frac < Symbol (with no variables) < BigDecimal |
                                        bigInt < Number < Frac < Symbol (all groups)
@@ -276,16 +276,15 @@ If we want the mutating behaviour be deterministic:
 var a = { value: 1, valueOf: function() { return this.value; } };
 a == 1; //true
 ```
-    Pros: Further reduce the number of clone()s.
+    Pros: Further reduce the performance cost of clone()s by changing `_.add` to only clone when necessary.
           Enables the Parser operations to be further restructured to e.g. `_.add(a, b, mutate)`.
-    Cons: Need to remember the rules of mutation;
-          One small change in these operations can result in a lot of failing unit tests
+    Cons: Need to remember the rules of mutation (can reference here though);
+          One small change in these operations can result in a lot of failing unit tests (is normal in a development process)
 
 If we want the mutating behaviour to be non-deterministic:
     All uses of mutating operations must be in the form `variable = _.mutatingMultiply(variable, ...)`.
     Pros: No need to remember the rules of mutation.
-    Cons: Need to remember a lot of rules;
-          One small change in these operations can result in a lot of failing unit tests
+    Cons: Cannot effectively remove the performance cost of clone()ing.
 
 When a BigDecimal is operated with a Symbol with variables,
     (choose one)
@@ -485,7 +484,22 @@ BigDecimalGenerator.fromBootstrapSeries(generalTerm, variable, partialSum, preci
 }
 ```
 
-## 8. Using infinite series and infinite products
+## 8. Generalising the Parser
+The Parser currently is like an abstraction for math operations. I propose that the Math2 module be entirely dependent on the Parser, not referencing any implementation details like Number, bigInt, Frac, Symbol or BigDecimal.
+
+For example:
+
+Operation | Method
+-|-
+a+b|_.add(a, b)
+a-b|_.subtract(a,b)
+a*b|_.multiply(a,b)
+a/b|_.divide(a,b)
+Math.pow(a,b)|_.pow(a,b)
+Math.sqrt(a)|_.sqrt(a)
+
+
+
 For functions that cannot return finite decimals, infinite series or infinite products should be used to provide decimal values when PARSE2NUMBER or evaluate is called.
 
 I propose that the Math2 object be splitted:
