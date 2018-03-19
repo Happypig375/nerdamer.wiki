@@ -211,7 +211,7 @@ Move all instance functions to Parser, and convert them to BigDecimals if the ot
 May not need to actually mutate the arguments, see Section 5.5.
 I am not going to include the to-be-large diff here, but here is a few helper functions:
 ```js
-BigDecimal.integer = function(int) { return new BigDecimal(bigInt(int), bigInt.zero); };
+BigDecimal.integer = function(int) { return new BigDecimal(int, bigInt.zero); };
 ```
 ```diff
     function Symbol(obj) { 
@@ -245,7 +245,18 @@ By the way, all calls like `_.parse('1')` or `new Symbol(1)` should be replaced 
 
 ### 5.4. Numbers
 These are easy: Just use JavaScript operators or use Math functions.
-For conversion to Fracs, Symbols or BigDecimals
+For conversion to Fracs, use `new Frac(number)`; for Symbols, use `new Symbol(new Frac(number))`; for BigDecimals, use 
+```js
+var number = ...;
+var exponent = 0;
+if(typeof number !== 'number' || !isFinite(number)) throw new TypeError('number is not a valid decimal!');
+while(true) {
+    if(number % 1 === 0) return BigDecimal.simplify(new BigDecimal(number, exponent));
+    number *= 10;
+    exponent--;
+} 
+```
+.
 May not need to actually mutate the arguments, see Section 5.5.
 
 ### 5.5. Determinism of the mutated argument of mutating operations
