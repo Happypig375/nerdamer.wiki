@@ -293,11 +293,14 @@ When a BigDecimal is operated with a Symbol with variables,
     c. a new DecimalSymbol is introduced as the return type and disallowed to operate with other symbols, not mutating any of the arguments; or
     d. the multiplier or power of the Symbol is assigned a BigDecimal and its group changed accordingly (need to go through checking that all code looking for Symbols will work).
 
-### 5.6. Alternative 1
+### 5.6. Alternatives
+Note: the mutating operations may need to be rethought if one of the following is adopted.
+
+#### Alternative 1
 Define all methods on Symbol as mutating and all methods on Parser as non-mutating.
 After restructuring, `a.add(b)` would mutate a and `_.add(a, b)` would return a new Symbol for Symbols a and b.
 
-### 5.7. Alternative 2
+#### Alternative 2
 Like Alternative 1 but the other way around. `a.add(b)` would return a new Symbol while `_.add(a, b)` would mutate a.
 
 Note that both alternatives require rewriting of all code from Section 5 onwards.
@@ -484,19 +487,53 @@ BigDecimalGenerator.fromBootstrapSeries(generalTerm, variable, partialSum, preci
 }
 ```
 
-## 8. Generalising the Parser
-The Parser currently is like an abstraction for math operations. I propose that the Math2 module be entirely dependent on the Parser, not referencing any implementation details like Number, bigInt, Frac, Symbol or BigDecimal.
+## 8. Math2 and Math3
+The Parser currently both parses symbols and abstracts math operations. I propose that the current Math2 object be renamed to Math3, and separate the math functions inside the Parser into Math2. The Math3 object should be entirely dependent on the Parser and Math2, not referencing any implementation details like Number, bigInt, Frac, Symbol or BigDecimal.
+Therefore, the Parser must have functionality of all JavaScript math operators, and the Math2 object must have functionality equivalent to the built-in Math object (and nothing more).
 
-For example:
-
-Operation | Method
+### 8.1. Common operations
+JavaScript Operation | Equivalent
 -|-
-a+b|_.add(a, b)
-a-b|_.subtract(a,b)
-a*b|_.multiply(a,b)
-a/b|_.divide(a,b)
-Math.pow(a,b)|_.pow(a,b)
-Math.sqrt(a)|_.sqrt(a)
+x+y|_.add(x,y)
+x-y|_.subtract(x,y)
+x*y|_.multiply(x,y)
+x/y|_.divide(x,y)
+Math.abs(x)|Math2.abs(x)
+Math.acos(x)|Math2.acos(x)
+Math.acosh(x)|Math2.acosh(x)
+Math.asin(x)|Math2.asin(x)
+Math.asinh(x)|Math2.asinh(x)
+Math.atan(x)|Math2.atan(x)
+Math.atanh(x)|Math2.atanh(x)
+Math.atan2(y, x)|Math2.atan2(y, x)
+Math.cbrt(x)|Math2.cbrt(x)
+Math.ceil(x)|Math2.ceil(x)
+Math.clz32(x)|Math2.clz32(x)
+Math.cos(x)|Math2.cos(x)
+Math.cosh(x)|Math2.cosh(x)
+Math.exp(x)|Math2.exp(x)
+Math.expm1(x)|Math2.expm1(x)
+Math.floor(x)|Math2.floor(x)
+Math.fround(x)|Math2.fround(x)
+Math.hypot([x[, y[, …]]])|Math2.hypot([x[, y[, …]]])
+Math.imul(x, y)|Math2.imul(x, y)
+Math.log(x)|Math2.log(x)
+Math.log1p(x)|Math2.log1p(x)
+Math.log10(x)|Math2.log10(x)
+Math.log2(x)|Math2.log2(x)
+Math.max([x[, y[, …]]])|Math2.max([x[, y[, …]]])
+Math.min([x[, y[, …]]])|Math2.min([x[, y[, …]]])
+Math.pow(x, y)|Math2.pow(x, y)
+Math.random()|Math2.random()
+Math.round(x)|Math2.round(x)
+Math.sign(x)|Math2.sign(x)
+Math.sin(x)|Math2.sin(x)
+Math.sinh(x)|Math2.sinh(x)
+Math.sqrt(x)|Math2.sqrt(x)
+Math.tan(x)|Math2.tan(x)
+Math.tanh(x)|Math2.tanh(x)
+Math.toSource()|Math2.toSource()
+Math.trunc(x)|Math2.trunc(x)
 
 
 
