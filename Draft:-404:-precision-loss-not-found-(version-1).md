@@ -491,13 +491,47 @@ BigDecimalGenerator.fromBootstrapSeries(generalTerm, variable, partialSum, preci
 The Parser currently both parses symbols and abstracts math operations. I propose that the current Math2 object be renamed to Math3, and separate the math functions inside the Parser into Math2. The Math3 object should be entirely dependent on the Parser and Math2, not referencing any implementation details like Number, bigInt, Frac, Symbol or BigDecimal.
 Therefore, the Parser must have functionality of all JavaScript math operators, and the Math2 object must have functionality equivalent to the built-in Math object (and nothing more).
 
-### 8.1. Common operations
+### 8.1. Functions to implement
 JavaScript Operation | Equivalent
 -|-
 x+y|_.add(x,y)
 x-y|_.subtract(x,y)
 x*y|_.multiply(x,y)
 x/y|_.divide(x,y)
+x%y|_.mod(x,y)
+x**y or Math.pow(x,y)|_.pow(x,y)
+x++ (NOT mutating)|_.inc(x) or \_.increment(x)
+x-- (NOT mutating)|_.dec(x) or \_.decrement(x)
++x|_.parse(x)
+-x|_.negate(x)
+x<<y|_.lshift(x,y) or \_.leftshift(x,y)
+x>>y|_.rshift(x,y) or \_.rightshift(x,y)
+x&y|_.and(x,y)
+x\|y|_.or(x,y)
+x^y|_.xor(x,y)
+~x|_.not(x)
+x==y|_.equals(x,y) or \_.eq(x,y)
+x!=y|_.notEquals or \_.neq(x,y)
+x<y|_.lesser(x,y) or \_.lt(x,y)
+x>y|_.greater(x,y) or \_.gt(x,y)
+x<=y|_.lesserOrEquals(x,y) or \_.leq(x,y)
+x>=y|_.greaterOrEquals(x,y) or \_.geq(x,y)
+x=y|x=y
+x+=y|_.mutatingAdd(x,y) (ASSUMING type of x is wider than y)
+x-=y|_.mutatingSubtract(x,y) (ASSUMING type of x is wider than y)
+x*=y|_.mutatingMultiply(x,y) (ASSUMING type of x is wider than y)
+x/=y|_.mutatingDivide(x,y) (ASSUMING type of x is wider than y)
+x%=y|_.mutatingMod(x,y) (ASSUMING type of x is wider than y)
+x**=y|_.mutatingPow(x,y) (ASSUMING type of x is wider than y)
+x++ (mutating)|_.mutatingInc(x) or \_.mutatingIncrement(x)
+x-- (mutating)|_.mutatingDec(x) or \_.mutatingDecrement(x)
+x=-x|_.mutatingNegate(x)
+x<<=y|_.mutatingLShift(x,y) or \_.mutatingLeftShift(x,y) (ASSUMING type of x is wider than y)
+x>>=y|_.mutatingRShift(x,y) or \_.mutatingRightShift(x,y) (ASSUMING type of x is wider than y)
+x&=y|_.mutatingAnd(x,y) (ASSUMING type of x is wider than y)
+x\|=y|_.mutatingOr(x,y) (ASSUMING type of x is wider than y)
+x^=y|_.mutatingXor(x,y) (ASSUMING type of x is wider than y)
+x=~x|_.mutatingNot(x)
 Math.abs(x)|Math2.abs(x)
 Math.acos(x)|Math2.acos(x)
 Math.acosh(x)|Math2.acosh(x)
@@ -508,22 +542,17 @@ Math.atanh(x)|Math2.atanh(x)
 Math.atan2(y, x)|Math2.atan2(y, x)
 Math.cbrt(x)|Math2.cbrt(x)
 Math.ceil(x)|Math2.ceil(x)
-Math.clz32(x)|Math2.clz32(x)
 Math.cos(x)|Math2.cos(x)
 Math.cosh(x)|Math2.cosh(x)
 Math.exp(x)|Math2.exp(x)
-Math.expm1(x)|Math2.expm1(x)
 Math.floor(x)|Math2.floor(x)
-Math.fround(x)|Math2.fround(x)
 Math.hypot([x[, y[, …]]])|Math2.hypot([x[, y[, …]]])
 Math.imul(x, y)|Math2.imul(x, y)
 Math.log(x)|Math2.log(x)
-Math.log1p(x)|Math2.log1p(x)
 Math.log10(x)|Math2.log10(x)
 Math.log2(x)|Math2.log2(x)
 Math.max([x[, y[, …]]])|Math2.max([x[, y[, …]]])
 Math.min([x[, y[, …]]])|Math2.min([x[, y[, …]]])
-Math.pow(x, y)|Math2.pow(x, y)
 Math.random()|Math2.random()
 Math.round(x)|Math2.round(x)
 Math.sign(x)|Math2.sign(x)
@@ -532,10 +561,24 @@ Math.sinh(x)|Math2.sinh(x)
 Math.sqrt(x)|Math2.sqrt(x)
 Math.tan(x)|Math2.tan(x)
 Math.tanh(x)|Math2.tanh(x)
-Math.toSource()|Math2.toSource()
 Math.trunc(x)|Math2.trunc(x)
 
+### 8.2. Functions to implement for the sake of communicating with external math functions (see below)
+JavaScript Operation | Equivalent
+-|-
+x===y|_.identical(x,y)
+x!==y|_.notIdentical(x,y)
+x>>>y|_.uRightShift(x,y)
+x>>>=y|_.mutatingURightShift(x,y)
+Math.clz32(x)|Math2.clz32(x)
+Math.expm1(x)|Math2.expm1(x)
+Math.fround(x)|Math2.fround(x)
+Math.log1p(x)|Math2.log1p(x)
 
+### 8.3. Function not worth implementing
+JavaScript Operation | Equivalent
+-|-
+Math.toSource()|Math2.toSource()
 
 For functions that cannot return finite decimals, infinite series or infinite products should be used to provide decimal values when PARSE2NUMBER or evaluate is called.
 
