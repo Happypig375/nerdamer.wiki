@@ -120,7 +120,7 @@ BigDecimal.isNegligible = function(n, ref) {
 ```
 
 ## 5. Reusing Parser operations
-Currently the Parser operations support Symbols, Vectors and Matrices. I propose that BigDecimals, Fracs and bigInts should also be supported.
+Currently the Parser operations support Symbols, Vectors and Matrices. I propose that BigDecimals (, Fracs and bigInts)[OPTIONAL] should also be supported.
 
 For example:
 ```js
@@ -145,7 +145,41 @@ Add checks for BigDecimals, e.g.
         }
 ```
 
-### 5.2. Fracs
+Here are a few helper functions:
+```js
+BigDecimal.integer = function(int) { return new BigDecimal(int, bigInt.zero); };
+```
+```diff
+    function Symbol(obj) { 
+        var isInfinity = obj === 'Infinity';
+        //this enables the class to be instantiated without the new operator
+        if(!(this instanceof Symbol)) { 
+            return new Symbol(obj); 
+-       };
++       }
++       if(obj instanceof Symbol) return obj;
+```
+```js
+    Symbol.integer = function(int) {
+        var s = new Symbol();
+        s.group = N;
+        s.value = CONST_HASH; 
+        s.multiplier = Frac.integer(int);
+        return s;
+    };
+```
+```js
+    Frac.integer = function(int) {
+        var f = new Frac();
+        f.num = bigInt(int);
+        f.den = bigInt.one;
+        return f;
+    };
+```
+
+By the way, all calls like `_.parse('1')` or `new Symbol(1)` should be replaced with `Symbol.integer(1)`.
+
+### 5.2. Fracs [OPTIONAL]
 Move all instance functions to Parser, and convert them to BigDecimals if the other argument is BigDecimal.
 ```diff
         this.mutatingMultiply = function(a, b) { 
@@ -207,66 +241,20 @@ Move all instance functions to Parser, and convert them to BigDecimals if the ot
         }
 ```
 
-### 5.3. bigInts
-May not need to actually mutate the arguments, see Section 5.5.
-I am not going to include the to-be-large diff here, but here is a few helper functions:
-```js
-BigDecimal.integer = function(int) { return new BigDecimal(int, bigInt.zero); };
-```
-```diff
-    function Symbol(obj) { 
-        var isInfinity = obj === 'Infinity';
-        //this enables the class to be instantiated without the new operator
-        if(!(this instanceof Symbol)) { 
-            return new Symbol(obj); 
--       };
-+       }
-+       if(obj instanceof Symbol) return obj;
-```
-```js
-    Symbol.integer = function(int) {
-        var s = new Symbol();
-        s.group = N;
-        s.value = CONST_HASH; 
-        s.multiplier = Frac.integer(int);
-        return s;
-    };
-```
-```js
-    Frac.integer = function(int) {
-        var f = new Frac();
-        f.num = bigInt(int);
-        f.den = bigInt.one;
-        return f;
-    };
-```
+### 5.3. bigInts [OPTIONAL]
+May not need to actually mutate the arguments, see Section 5.4.
 
-By the way, all calls like `_.parse('1')` or `new Symbol(1)` should be replaced with `Symbol.integer(1)`.
-
-### 5.4. Numbers
-These are easy: Just use JavaScript operators or use Math functions.
-For conversion to Fracs, use `new Frac(number)`; for Symbols, use `new Symbol(new Frac(number))`; for BigDecimals, use 
-```js
-var number = ...;
-var exponent = 0;
-if(typeof number !== 'number' || !isFinite(number)) throw new TypeError('number is not a valid decimal!');
-while(true) {
-    if(number % 1 === 0) return BigDecimal.simplify(new BigDecimal(number, exponent));
-    number *= 10;
-    exponent--;
-} 
-```
-.
-May not need to actually mutate the arguments, see Section 5.5.
-
-### 5.5. Determinism of the mutated argument of mutating operations
+### 5.4. Determinism of the mutated argument of mutating operations
 
 If we want the mutating behaviour be deterministic (preferred):
     The argument which is mutated should be determined by:
-    1. The broadest numeric data type: bigInt < Number < Frac < Symbol (with no variables) < BigDecimal |
-                                       bigInt < Number < Frac < Symbol (all groups)
+    1. The broadest numeric data type: bigInt [OPTIONAL] < Number (See Section 13) < Frac [OPTIONAL] < Symbol (with no variables) < BigDecimal |
+                                       bigInt [OPTIONAL] < Number (See Section 13) < Frac [OPTIONAL] < Symbol (all groups)
     2. The first argument if both arguments are of the same type.
     
+# REVISE BELOW
+
+    For Numbers and bigInts,
     (choose one)
     a.  When the arguments are NOT mutated despite using the mutating operations:
         The argument to be mutated is of type bigInt or Number.
@@ -397,15 +385,15 @@ function BigDecimalGenerator(generalTerm, variable, i, partial, preciseTo) {
  * Creates a BigDecimalGenerator from an infinite series with a partial sum.
  * 
  * @param {Symbol} generalTerm - The general term to be substituted if a more accurate value is requested
- * @param {Symbol} variable - The variable to be substituted with the index of each term
- * @param {bigInt} i - The index of the last term of the partial sum
+ * @param {Symbol|String} variable - The variable to be substituted with the index of each term
+ * @param {bigInt|String|Number} i - The index of the last term of the partial sum
  * @param {Frac} partialSum - The current partial sum of the infinite series
  * @param {Number} preciseTo - The number of decimals that this partial sum is accurate to
  * @returns {BigDecimalGenerator}
  */
 BigDecimalGenerator.fromInfiniteSeries = function(generalTerm, variable, i, partialSum, preciseTo) {
     var g = new BigDecimalGenerator(generalTerm, variable, i, partialSum, preciseTo);
-    g.generate = function(ref) {
+    g.generate = function() {
         var prec = Settings.PRECISION;
         
         if(this.preciseTo < prec) {
@@ -430,8 +418,8 @@ BigDecimalGenerator.fromInfiniteSeries = function(generalTerm, variable, i, part
  * Creates a BigDecimalGenerator from an infinite product with a partial product.
  * 
  * @param {Symbol} generalTerm - The general term to be substituted if a more accurate value is requested
- * @param {Symbol} variable - The variable to be substituted with the index of each term
- * @param {bigInt} i - The index of the last term of the partial product
+ * @param {Symbol|String} variable - The variable to be substituted with the index of each term
+ * @param {bigInt|String|Number} i - The index of the last term of the partial product
  * @param {Frac} partialProduct - The current partial product of the infinite product
  * @param {Number} preciseTo - The number of decimals that this partial product is accurate to
  * @returns {BigDecimalGenerator}
@@ -461,14 +449,14 @@ BigDecimalGenerator.fromInfiniteProduct = function(generalTerm, variable, i, par
  * Creates a BigDecimalGenerator from an infinite series where each term depends on the previous term and a partial sum.
  * 
  * @param {Symbol} generalTerm - The general term to be substituted if a more accurate value is requested
- * @param {Symbol} variable - The variable to be substituted with the previous term in each term
+ * @param {Symbol|String} variable - The variable to be substituted with the previous term in each term
  * @param {Frac} partialProduct - The current partial sum of the infinite series
  * @param {Number} preciseTo - The number of decimals that this partial sum is accurate to
  * @returns {BigDecimalGenerator}
  */
 BigDecimalGenerator.fromBootstrapSeries(generalTerm, variable, partialSum, preciseTo) {
     var g = new BigDecimalGenerator(generalTerm, variable, undefined, partialSum, preciseTo);
-    g.generate = function(ref) {
+    g.generate = function() {
         var prec = Settings.PRECISION;
         
         if(this.preciseTo < prec) {
@@ -487,11 +475,18 @@ BigDecimalGenerator.fromBootstrapSeries(generalTerm, variable, partialSum, preci
 }
 ```
 
-## 8. Math2 and Math3
-The Parser currently both parses symbols and abstracts math operations. I propose that the current Math2 object be renamed to Math3, and separate the math functions inside the Parser into Math2. The Math3 object should be entirely dependent on the Parser and Math2, not referencing any implementation details like Number, bigInt, Frac, Symbol or BigDecimal.
-Therefore, the Parser must have functionality of all JavaScript math operators, and the Math2 object must have functionality equivalent to the built-in Math object (and nothing more).
+## 8. An arbitrarily precise Math object
+The Parser currently both parses symbols and abstracts math operations. I propose to separate the math functions inside the Parser that can use only abstract operations into Math2.
 
-### 8.1. Functions to implement
+The Math2 object should be entirely dependent on the Parser and MathD, not referencing any implementation details like Number, bigInt, Frac, Symbol or BigDecimal.
+
+#### The Math2 object also should not use any mutating methods nor clone() for easier implementation of Section 13.
+
+Therefore, the Parser must have functionality of all JavaScript math operators, and the MathD object must have functionality equivalent to the built-in Math object (and nothing more).
+
+All functions in the following two sections would work on BigDecimals and have arbitrary precision, and never mutate the arguments.
+
+### 8.1. JavaScript operations/functions to implement
 JavaScript Operation | Equivalent
 -|-
 x+y|_.add(x,y)
@@ -532,117 +527,74 @@ x&=y|_.mutatingAnd(x,y) (ASSUMING type of x is wider than y)
 x\|=y|_.mutatingOr(x,y) (ASSUMING type of x is wider than y)
 x^=y|_.mutatingXor(x,y) (ASSUMING type of x is wider than y)
 x=~x|_.mutatingNot(x)
-Math.abs(x)|Math2.abs(x)
-Math.acos(x)|Math2.acos(x)
-Math.acosh(x)|Math2.acosh(x)
-Math.asin(x)|Math2.asin(x)
-Math.asinh(x)|Math2.asinh(x)
-Math.atan(x)|Math2.atan(x)
-Math.atanh(x)|Math2.atanh(x)
-Math.atan2(y, x)|Math2.atan2(y, x)
-Math.cbrt(x)|Math2.cbrt(x)
-Math.ceil(x)|Math2.ceil(x)
-Math.cos(x)|Math2.cos(x)
-Math.cosh(x)|Math2.cosh(x)
-Math.exp(x)|Math2.exp(x)
-Math.floor(x)|Math2.floor(x)
-Math.hypot([x[, y[, …]]])|Math2.hypot([x[, y[, …]]])
-Math.imul(x, y)|Math2.imul(x, y)
-Math.log(x)|Math2.log(x)
-Math.log10(x)|Math2.log10(x)
-Math.log2(x)|Math2.log2(x)
-Math.max([x[, y[, …]]])|Math2.max([x[, y[, …]]])
-Math.min([x[, y[, …]]])|Math2.min([x[, y[, …]]])
-Math.random()|Math2.random()
-Math.round(x)|Math2.round(x)
-Math.sign(x)|Math2.sign(x)
-Math.sin(x)|Math2.sin(x)
-Math.sinh(x)|Math2.sinh(x)
-Math.sqrt(x)|Math2.sqrt(x)
-Math.tan(x)|Math2.tan(x)
-Math.tanh(x)|Math2.tanh(x)
-Math.trunc(x)|Math2.trunc(x)
+Math.abs(x)|MathD.abs(x)
+Math.acos(x)|MathD.acos(x)
+Math.acosh(x)|MathD.acosh(x)
+Math.asin(x)|MathD.asin(x)
+Math.asinh(x)|MathD.asinh(x)
+Math.atan(x)|MathD.atan(x)
+Math.atanh(x)|MathD.atanh(x)
+Math.atan2(y, x)|MathD.atan2(y, x)
+Math.cbrt(x)|MathD.cbrt(x)
+Math.ceil(x)|MathD.ceil(x)
+Math.cos(x)|MathD.cos(x)
+Math.cosh(x)|MathD.cosh(x)
+Math.exp(x)|MathD.exp(x)
+Math.floor(x)|MathD.floor(x)
+Math.hypot([x[, y[, …]]])|MathD.hypot([x[, y[, …]]])
+Math.imul(x, y)|MathD.imul(x, y)
+Math.log(x)|MathD.log(x)
+Math.log10(x)|MathD.log10(x)
+Math.log2(x)|MathD.log2(x)
+Math.max([x[, y[, …]]])|MathD.max([x[, y[, …]]])
+Math.min([x[, y[, …]]])|MathD.min([x[, y[, …]]])
+Math.random()|MathD.random()
+Math.round(x)|MathD.round(x)
+Math.sign(x)|MathD.sign(x)
+Math.sin(x)|MathD.sin(x)
+Math.sinh(x)|MathD.sinh(x)
+Math.sqrt(x)|MathD.sqrt(x)
+Math.tan(x)|MathD.tan(x)
+Math.tanh(x)|MathD.tanh(x)
+Math.trunc(x)|MathD.trunc(x)
 
-### 8.2. Functions to implement for the sake of communicating with external math functions (see below)
+### 8.2. Functions to implement for the sake of communicating with external math functions (see Section 13)
 JavaScript Operation | Equivalent
 -|-
 x===y|_.identical(x,y)
 x!==y|_.notIdentical(x,y)
 x>>>y|_.uRightShift(x,y)
 x>>>=y|_.mutatingURightShift(x,y)
-Math.clz32(x)|Math2.clz32(x)
-Math.expm1(x)|Math2.expm1(x)
-Math.fround(x)|Math2.fround(x)
-Math.log1p(x)|Math2.log1p(x)
+Math.clz32(x)|MathD.clz32(x)
+Math.expm1(x)|MathD.expm1(x)
+Math.fround(x)|MathD.fround(x)
+Math.log1p(x)|MathD.log1p(x)
 
-### 8.3. Function not worth implementing
+### 8.3. Function not worth implementing (LOL)
 JavaScript Operation | Equivalent
 -|-
-Math.toSource()|Math2.toSource()
+Math.toSource()|MathD.toSource()
 
-For functions that cannot return finite decimals, infinite series or infinite products should be used to provide decimal values when PARSE2NUMBER or evaluate is called.
-
-I propose that the Math2 object be splitted:
-MathI for integer functions using bigInt as input and output
-MathF for fractional functions using Frac as input and output
-MathD for decimal functions using BigDecimal as input and output
-
-Maybe the complex object could be renamed to MathC too.
+### 8.4. Function for parsing a decimal
+```js
+_.parseDecimal(str) {
+    var i = str.indexOf('.');
+    //str is an integer if it contains no .
+    if (i === -1) return BigDecimal.integer(str);
+    var l = str.length;
+    str = str.replace(/^0+|0+$/g, '');
+    return new BigDecimal(str.slice(0,i)+str.slice(i+1),-l+i+1);
+};
+```
+### 8.5. Abstracting Math2
+For functions that cannot return finite decimals, infinite series or infinite products should be used to provide decimal values when PARSE2NUMBER is set or evaluate() is called.
 
 This avoids the current near-spaghetti code that mixes logic when an integer is encountered and fraction is encountered.
 
 For example:
 ```diff
-@@ -818 +818 @@
-        evaluate = Utils.evaluate = function (symbol) {
-            return block('PARSE2NUMBER', function() {
-                return _.parse(symbol);
-            }, true);
-        },
-        convertToVector = Utils.convertToVector = function(x) {
-            if(isArray(x)) {
-                var vector = new Vector([]);
-                for(var i=0; i<x.length; i++) 
-                    vector.elements.push(convertToVector(x[i]));
-                return vector;
-            }
-            //Ensure that a nerdamer ready object is returned
-            if(!isSymbol(x))
-                return _.parse(x);
-            return x;
-        },
-        //bigInt math
-+       MathI = {
-+           factorial: function(x) {
-+               if(x.isNegative())
-+                   throw new Error('factorial not defined for negative numbers');
-+               var retval = bigInt[1];
-+               for (var i = bigInt[2]; i.leq(x); i = i.next()) retval = retval.multiply(i);
-+               return retval;
-+           },
-+           //double factorial
-+           dfactorial: function(x) {
-+               // If x = even then n = x/2 else n = (x+1)/2
-+               var n = x.isEven() ? x.divide(2) : x.add(1).divide(2); 
-+               //the return value
-+               var r = Frac.integer(1);
-+               //start the loop
-+               if(x.isEven())
-+                   for(var i = bigInt[1]; i.leq(n); i = i.next())
-+                       r = r.multiply(Frac.integer(2).multiply(Frac.integer(i)));
-+               else
-+                   for(var i = bigInt[1]; i.leq(n); i = i.next())
-+                       r = r.multiply(Frac.integer(2).multiply(Frac.integer(i)).subtract(Frac.integer(1)));
-+               //done
-+               return r;
-+           }
-+       },
 +       //More precise than built-in Math object
 +       MathD = {
-+           PI: BigDecimalGenerator.fromInfiniteSeries(_.parse('2k!/(2k+1)!!'), new Symbol('k'), bigInt[100], Frac.quick('69857222584256563248421626232855718905618239601272387446360031947601767526320570368','22236244569910437892880691136109856086794490658698290303471308035343578465879432175'), 30),
-+           E: BigDecimalGenerator.fromInfiniteSeries(_.parse('(3-4k^2)/(2k+1)!'), new Symbol('k'), bigInt[30], Frac.quick('41810487026297450678630938607562589344797971920562745147744661141255717033116978111','15381218602340145418207782187170461431091046332970787972709270893363200000000000000'), 83),
-+           SQRT2: BigDecimalGenerator.fromInfiniteSeries(_.parse('(2k+1)!/(2^(3k+1)k!^2)'), new Symbol('k'), bigInt[105], Frac.quick('11799772793954915567626029419139823535513556097082996259637480088230036296369382361445481881759','8343699359066055009355553539724812947666814540455674882605631280555545803830627148527195652096'), 30),
-+           SQRT1_2: BigDecimalGenerator.fromInfiniteSeries(_.parse('(2k+1)!/(2^(3k+2)k!^2)'), new Symbol('k'), bigInt[105], Frac.quick('11799772793954915567626029419139823535513556097082996259637480088230036296369382361445481881759','16687398718132110018711107079449625895333629080911349765211262561111091607661254297054391304192'), 31),
 +           exp: function(x) {
 +               return BigDecimal.fromInfiniteSeries('x^k/k!', new Symbol('k'));
 +           }
@@ -692,8 +644,51 @@ For example:
 -               //done
 -               return r;
 -            },
++           _.factorial: function(x) {
++               if(x.isNegative())
++                   throw new Error('factorial not defined for negative numbers');
++               var retval = bigInt[1];
++               for (var i = bigInt[2]; i.leq(x); i = i.next()) retval = retval.multiply(i);
++               return retval;
++           },
++           //double factorial
++           dfactorial: function(x) {
++               // If x = even then n = x/2 else n = (x+1)/2
++               var n = x.isEven() ? x.divide(2) : x.add(1).divide(2); 
++               //the return value
++               var r = Frac.integer(1);
++               //start the loop
++               if(x.isEven())
++                   for(var i = bigInt[1]; i.leq(n); i = i.next())
++                       r = r.multiply(Frac.integer(2).multiply(Frac.integer(i)));
++               else
++                   for(var i = bigInt[1]; i.leq(n); i = i.next())
++                       r = r.multiply(Frac.integer(2).multiply(Frac.integer(i)).subtract(Frac.integer(1)));
++               //done
++               return r;
++           }
             GCD: function() {
                 var args = arrayUnique([].slice.call(arguments)
+```
+
+### 8.6. Mathematical constants
+The decimal generators of constants like pi and e will be stored in the Parser.
+Whenever nerdamer evaluates an expression, the generate() method of each generator will be called and each of their values will be stored in the respective fields in MathD.
+
+Like this:
+(Initialization)
+```js
+        _.PI = BigDecimalGenerator.fromInfiniteSeries(_.parse('2k!/(2k+1)!!'), 'k', bigInt[100], Frac.quick('69857222584256563248421626232855718905618239601272387446360031947601767526320570368','22236244569910437892880691136109856086794490658698290303471308035343578465879432175'), 30),
+        _.E = BigDecimalGenerator.fromInfiniteSeries(_.parse('(3-4k^2)/(2k+1)!'), 'k', bigInt[30], Frac.quick('41810487026297450678630938607562589344797971920562745147744661141255717033116978111','15381218602340145418207782187170461431091046332970787972709270893363200000000000000'), 83),
+        _.SQRT2 = BigDecimalGenerator.fromInfiniteSeries(_.parse('(2k+1)!/(2^(3k+1)k!^2)'), 'k', bigInt[105], Frac.quick('11799772793954915567626029419139823535513556097082996259637480088230036296369382361445481881759','8343699359066055009355553539724812947666814540455674882605631280555545803830627148527195652096'), 30),
+        _.SQRT1_2 = BigDecimalGenerator.fromInfiniteSeries(_.parse('(2k+1)!/(2^(3k+2)k!^2)'), 'k', bigInt[105], Frac.quick('11799772793954915567626029419139823535513556097082996259637480088230036296369382361445481881759','16687398718132110018711107079449625895333629080911349765211262561111091607661254297054391304192'), 31)
+```
+(Whenever an expression is evaluated)
+```js
+        MathD.PI = _.PI.generate();
+        MathD.E = _.E.generate();
+        MathD.SQRT2 = _.SQRT2.generate();
+        MathD.SQRT1_2 = _.SQRT1_2.generate();
 ```
 
 ## 9. Initial functions to implement
@@ -705,5 +700,22 @@ For example:
 ## 12. External math functions but with arbitrary precision
 
 ## 13. Interoperability with buildFunction
+
+### 13.1. Numbers
+These are easy: Just use JavaScript operators or use Math functions.
+For conversion to Fracs, use `new Frac(number)`; for Symbols, use `new Symbol(new Frac(number))`; for BigDecimals, use 
+```js
+var number = ...;
+var exponent = 0;
+if(typeof number !== 'number' || !isFinite(number)) throw new TypeError('number is not a valid decimal!');
+while(true) {
+    if(number % 1 === 0) return BigDecimal.simplify(new BigDecimal(number, exponent));
+    number *= 10;
+    exponent--;
+} 
+```
+.
+May not need to actually mutate the arguments, see Section 5.4.
+
 
 ## 14. Related issues
