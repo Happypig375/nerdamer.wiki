@@ -10,6 +10,7 @@ Nerdamer uses native JavaScript Numbers which restricts Nerdamer's ability to ac
 - Little breaking changes
 - Compatibility with buildFunction
 - Beautiful LaTeX
+- Bonus :wink:
 
 ## 3. Separation of non-mutating and mutating operations
 i.e. Use non-mutating operations where possible; only use mutating operations where intermediate results are ignored or in performance-tight loops.
@@ -487,6 +488,7 @@ Therefore, the Parser must have functionality of all JavaScript math operators, 
 All functions in the following two sections would work on BigDecimals and have arbitrary precision, and never mutate the arguments.
 
 ### 8.1. JavaScript operations/functions to implement
+# EXPRESS FOLLOWING AS DEPENDENCY TREE
 JavaScript Operation | Equivalent
 -|-
 x+y|_.add(x,y)
@@ -586,7 +588,13 @@ _.parseDecimal(str) {
     return new BigDecimal(str.slice(0,i)+str.slice(i+1),-l+i+1);
 };
 ```
-### 8.5. Abstracting Math2
+
+### 8.5. Functions to import from BigInteger.js [BONUS]
+There are a number of functions in BigInteger.js that are not part of nerdamer.
+Aside from implementing the functions from the built-in Math object, why not reference some from BigInteger.js too? :wink:
+
+
+### 8.6. Abstracting Math2
 For functions that cannot return finite decimals, infinite series or infinite products should be used to provide decimal values when PARSE2NUMBER is set or evaluate() is called.
 
 This avoids the current near-spaghetti code that mixes logic when an integer is encountered and fraction is encountered.
@@ -671,7 +679,7 @@ For example:
                 var args = arrayUnique([].slice.call(arguments)
 ```
 
-### 8.6. Mathematical constants
+### 8.7. Mathematical constants
 The decimal generators of constants like pi and e will be stored in the Parser.
 Whenever nerdamer evaluates an expression, the generate() method of each generator will be called and each of their values will be stored in the respective fields in MathD.
 
