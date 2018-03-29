@@ -592,6 +592,8 @@ _.parseDecimal(str) {
 ### 8.5. Functions to import from BigInteger.js [BONUS]
 There are a number of functions in BigInteger.js that are not part of nerdamer.
 Aside from implementing the functions from the built-in Math object, why not reference some from BigInteger.js too? :wink:
+Function
+-
 
 
 ### 8.6. Abstracting Math2
