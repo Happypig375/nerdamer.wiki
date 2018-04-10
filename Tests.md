@@ -36,3 +36,26 @@ solve(z=(x-5i)(4+3i),x);z in {R}|x=20/3
 solve((z+5)/(3-i)=2-5i)|z=-4-17i
 (3-11i)/(2+i)|-1-5i
 solve(5-7i+(3-11i)z=7-6i)|z=-1/26+5/26i
+
+## Transformation of equations
+Input to solve|Result
+-|-
+x-6(x+1)=-2|x=1 or x=-4
+12/(x-2)-8/(x+3)=3|x=-14/3 or x=5
+4^x-7(2^x)-8=0|x=3+2\*n\*i\*π/ln(2) or x=i\*π(2n+1)/ln(2);n in {Z}
+x^3(x^3-1)=27;x in {R}|x=nthroot((1+sqrt(109))/2,3)
+x-sqrt(x+1)=5|x=8
+log(x-1)+log(x+3)+log(3)=log(15)|x=2
+x^log(x)=100/x|x=10 or x=1/100
+log(2,sqrt(x+14))=1+log(2,x)|x=2
+2^x=6|x=log(2,6)
+2^(2x)-2^(x+3)+12=0|x=log(2,6) or x=1
+(x-3)^2-8x+4=(x-3)^2-8(x-k)-20|k=3
+y^2-8y-20=0|y=10 or y=-2
+(x-3)^2-8x+4=0|x=13 or x=1
+u^2-3u-10=0|u=5 or u=-2
+x^2-x-3sqrt(x^2-x+13)=-3|x=4 or x=-3
+f(3)=4;f(x):=log(2,x^2+x+k)|k=4
+f(x)-log(2,x+2)=2;f(x):=log(2,x^2+x+k)|x=4 or x=-1
+y^2-2y-8=0|y=4 or y=-2
+2^x-2^(-x+3)=2|x=2+2\*n\*π\*i/ln(2) or x=1+(2n+1)\*π\*i/ln(2);n in {Z}
