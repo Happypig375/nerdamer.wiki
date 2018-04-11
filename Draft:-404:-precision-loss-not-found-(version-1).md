@@ -331,7 +331,7 @@ Requires Frac.toDecimal to return a BigDecimal and this:
  * @param {bigInt} i - The lower bound of the infinite series, defaults to 0
  * @returns {BigDecimal}
  */
-BigDecimal.fromInfiniteSeries = function(generalTerm, variable, i) {
+BigDecimal.fromInfiniteSeries = function(generalTerm, i) {
     i = i || bigInt.zero;
     var current, decimal = new BigDecimal(bigInt.zero, bigInt.zero);
     do {
@@ -350,7 +350,7 @@ BigDecimal.fromInfiniteSeries = function(generalTerm, variable, i) {
  * @param {bigInt} i - The lower bound of the infinite product, defaults to 1
  * @returns {BigDecimal}
  */
-BigDecimal.fromInfiniteProduct = function(generalTerm, variable, i) {
+BigDecimal.fromInfiniteProduct = function(generalTerm, i) {
     i = i || bigInt.one;
     var current, decimal = new BigDecimal(bigInt.one, bigInt.zero);
     do {
@@ -366,14 +366,13 @@ BigDecimal.fromInfiniteProduct = function(generalTerm, variable, i) {
 ## 7. Optimizations for constants
 For constants like pi and e, I suggest a BigDecimalGenerator structure:
 ```js
-function BigDecimalGenerator(generalTerm, variable, i, partial, preciseTo) {
+function BigDecimalGenerator(generalTerm, i, partial, preciseTo) {
     function err() {
         throw new Error('The constructor of BigDecimalGenerator was called directly!');
     }
     if(!this instanceof BigDecimalGenerator) err();
 
     this.generalTerm = generalTerm;
-    this.variable = variable;
     this.i = i;
     this.partial = partial;
     this.preciseTo = preciseTo;
@@ -389,8 +388,8 @@ function BigDecimalGenerator(generalTerm, variable, i, partial, preciseTo) {
  * @param {Number} preciseTo - The number of decimals that this partial sum is accurate to
  * @returns {BigDecimalGenerator}
  */
-BigDecimalGenerator.fromInfiniteSeries = function(generalTerm, variable, i, partialSum, preciseTo) {
-    var g = new BigDecimalGenerator(generalTerm, variable, i, partialSum, preciseTo);
+BigDecimalGenerator.fromInfiniteSeries = function(generalTerm, i, partialSum, preciseTo) {
+    var g = new BigDecimalGenerator(generalTerm, i, partialSum, preciseTo);
     g.generate = function() {
         var prec = Settings.PRECISION;
         
@@ -421,8 +420,8 @@ BigDecimalGenerator.fromInfiniteSeries = function(generalTerm, variable, i, part
  * @param {Number} preciseTo - The number of decimals that this partial product is accurate to
  * @returns {BigDecimalGenerator}
  */
-BigDecimalGenerator.fromInfiniteProduct = function(generalTerm, variable, i, partialProduct, preciseTo) {
-    var g = new BigDecimalGenerator(generalTerm, variable, i, partialProduct, preciseTo);
+BigDecimalGenerator.fromInfiniteProduct = function(generalTerm, i, partialProduct, preciseTo) {
+    var g = new BigDecimalGenerator(generalTerm, i, partialProduct, preciseTo);
     g.generate = function() {
         if(this.preciseTo < Settings.PRECISION) {
             var p = BigDecimal.getSafePrecision(), current;
@@ -450,8 +449,8 @@ BigDecimalGenerator.fromInfiniteProduct = function(generalTerm, variable, i, par
  * @param {Number} preciseTo - The number of decimals that this partial sum is accurate to
  * @returns {BigDecimalGenerator}
  */
-BigDecimalGenerator.fromBootstrapSeries(generalTerm, variable, partialSum, preciseTo) {
-    var g = new BigDecimalGenerator(generalTerm, variable, undefined, partialSum, preciseTo);
+BigDecimalGenerator.fromBootstrapSeries(generalTerm, partialSum, preciseTo) {
+    var g = new BigDecimalGenerator(generalTerm, undefined, partialSum, preciseTo);
     g.generate = function() {
         var prec = Settings.PRECISION;
         
@@ -608,6 +607,7 @@ These should probably be able to be used from nerdamer itself, e.g. nerdamer("is
 ### 8.6. Abstracting Math2
 For functions that cannot return finite decimals, infinite series or infinite products should be used to provide decimal values when PARSE2NUMBER is set or evaluate() is called.
 
+I propose that all functions in Math2 that cannot depend on Parser and MathD entirely be moved out into the Parser.
 This avoids the current near-spaghetti code that mixes logic when an integer is encountered and fraction is encountered.
 
 For example:
@@ -615,7 +615,7 @@ For example:
 +       //More precise than built-in Math object
 +       MathD = {
 +           exp: function(x) {
-+               return BigDecimal.fromInfiniteSeries('x^k/k!', new Symbol('k'));
++               return BigDecimal.fromInfiniteSeries(function(k){return _.divide(_.pow(x,Symbol.integer(k)), _.ifactorial(k)));
 +           }
 +       },
         //This object holds additional functions for nerdamer. Think of it as an extension of the Math object.
@@ -663,15 +663,19 @@ For example:
 -               //done
 -               return r;
 -            },
-+           _.factorial: function(x) {
+            GCD: function() {
+                var args = arrayUnique([].slice.call(arguments)
+@@ @@
++          //integer factorial
++           _.ifactorial = function(x) {
 +               if(x.isNegative())
 +                   throw new Error('factorial not defined for negative numbers');
 +               var retval = bigInt[1];
 +               for (var i = bigInt[2]; i.leq(x); i = i.next()) retval = retval.multiply(i);
 +               return retval;
-+           },
-+           //double factorial
-+           dfactorial: function(x) {
++           };
++           //integer double factorial
++           _.idfactorial = function(x) {
 +               // If x = even then n = x/2 else n = (x+1)/2
 +               var n = x.isEven() ? x.divide(2) : x.add(1).divide(2); 
 +               //the return value
@@ -686,8 +690,6 @@ For example:
 +               //done
 +               return r;
 +           }
-            GCD: function() {
-                var args = arrayUnique([].slice.call(arguments)
 ```
 
 ### 8.7. Mathematical constants
@@ -697,10 +699,10 @@ Whenever nerdamer evaluates an expression, the generate() method of each generat
 Like this:
 (Initialization)
 ```js
-        _.PI = BigDecimalGenerator.fromInfiniteSeries(_.parse('2k!/(2k+1)!!'), 'k', bigInt[100], Frac.quick('69857222584256563248421626232855718905618239601272387446360031947601767526320570368','22236244569910437892880691136109856086794490658698290303471308035343578465879432175'), 30),
-        _.E = BigDecimalGenerator.fromInfiniteSeries(_.parse('(3-4k^2)/(2k+1)!'), 'k', bigInt[30], Frac.quick('41810487026297450678630938607562589344797971920562745147744661141255717033116978111','15381218602340145418207782187170461431091046332970787972709270893363200000000000000'), 83),
-        _.SQRT2 = BigDecimalGenerator.fromInfiniteSeries(_.parse('(2k+1)!/(2^(3k+1)k!^2)'), 'k', bigInt[105], Frac.quick('11799772793954915567626029419139823535513556097082996259637480088230036296369382361445481881759','8343699359066055009355553539724812947666814540455674882605631280555545803830627148527195652096'), 30),
-        _.SQRT1_2 = BigDecimalGenerator.fromInfiniteSeries(_.parse('(2k+1)!/(2^(3k+2)k!^2)'), 'k', bigInt[105], Frac.quick('11799772793954915567626029419139823535513556097082996259637480088230036296369382361445481881759','16687398718132110018711107079449625895333629080911349765211262561111091607661254297054391304192'), 31)
+        _.PI = BigDecimalGenerator.fromInfiniteSeries(function(k){return _.ifactorial(k).multiply(2).divide(_.idfactorial(k.multiply(2).add(1)))}, bigInt[100], Frac.quick('69857222584256563248421626232855718905618239601272387446360031947601767526320570368','22236244569910437892880691136109856086794490658698290303471308035343578465879432175'), 30),
+        _.E = BigDecimalGenerator.fromInfiniteSeries(function(k){return Frac.quick(bigInt[3].minus(k.square().multiply(4)),_.ifactorial(k.multiply(2).next()))}, bigInt[30], Frac.quick('41810487026297450678630938607562589344797971920562745147744661141255717033116978111','15381218602340145418207782187170461431091046332970787972709270893363200000000000000'), 83),
+        _.SQRT2 = BigDecimalGenerator.fromInfiniteSeries(function(k){return Frac.quick(_.ifactorial(k.multiply(2).next()),bigInt[2].pow(k.multiply(3).next()).multiply(_.ifactorial(k).square())}, bigInt[105], Frac.quick('11799772793954915567626029419139823535513556097082996259637480088230036296369382361445481881759','8343699359066055009355553539724812947666814540455674882605631280555545803830627148527195652096'), 30),
+        _.SQRT1_2 = BigDecimalGenerator.fromInfiniteSeries(Frac.quick(_.ifactorial(k.multiply(2).next()),bigInt[2].pow(k.multiply(3).add(2)).multiply(_.ifactorial(k).square())), bigInt[105], Frac.quick('11799772793954915567626029419139823535513556097082996259637480088230036296369382361445481881759','16687398718132110018711107079449625895333629080911349765211262561111091607661254297054391304192'), 31)
 ```
 (Whenever an expression is evaluated)
 ```js
