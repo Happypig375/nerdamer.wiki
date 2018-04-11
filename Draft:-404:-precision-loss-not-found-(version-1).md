@@ -677,7 +677,7 @@ For example:
 +           //integer double factorial
 +           _.idfactorial = function(x) {
 +               // If x = even then n = x/2 else n = (x+1)/2
-+               var n = x.isEven() ? x.divide(2) : x.add(1).divide(2); 
++               var n = x.isEven() ? x.divide(2) : x.next().divide(2); 
 +               //the return value
 +               var r = Frac.integer(1);
 +               //start the loop
@@ -699,7 +699,7 @@ Whenever nerdamer evaluates an expression, the generate() method of each generat
 Like this:
 (Initialization)
 ```js
-        _.PI = BigDecimalGenerator.fromInfiniteSeries(function(k){return _.ifactorial(k).multiply(2).divide(_.idfactorial(k.multiply(2).add(1)))}, bigInt[100], Frac.quick('69857222584256563248421626232855718905618239601272387446360031947601767526320570368','22236244569910437892880691136109856086794490658698290303471308035343578465879432175'), 30),
+        _.PI = BigDecimalGenerator.fromInfiniteSeries(function(k){return _.ifactorial(k).multiply(2).divide(_.idfactorial(k.multiply(2).next()))}, bigInt[100], Frac.quick('69857222584256563248421626232855718905618239601272387446360031947601767526320570368','22236244569910437892880691136109856086794490658698290303471308035343578465879432175'), 30),
         _.E = BigDecimalGenerator.fromInfiniteSeries(function(k){return Frac.quick(bigInt[3].minus(k.square().multiply(4)),_.ifactorial(k.multiply(2).next()))}, bigInt[30], Frac.quick('41810487026297450678630938607562589344797971920562745147744661141255717033116978111','15381218602340145418207782187170461431091046332970787972709270893363200000000000000'), 83),
         _.SQRT2 = BigDecimalGenerator.fromInfiniteSeries(function(k){return Frac.quick(_.ifactorial(k.multiply(2).next()),bigInt[2].pow(k.multiply(3).next()).multiply(_.ifactorial(k).square())}, bigInt[105], Frac.quick('11799772793954915567626029419139823535513556097082996259637480088230036296369382361445481881759','8343699359066055009355553539724812947666814540455674882605631280555545803830627148527195652096'), 30),
         _.SQRT1_2 = BigDecimalGenerator.fromInfiniteSeries(Frac.quick(_.ifactorial(k.multiply(2).next()),bigInt[2].pow(k.multiply(3).add(2)).multiply(_.ifactorial(k).square())), bigInt[105], Frac.quick('11799772793954915567626029419139823535513556097082996259637480088230036296369382361445481881759','16687398718132110018711107079449625895333629080911349765211262561111091607661254297054391304192'), 31)
