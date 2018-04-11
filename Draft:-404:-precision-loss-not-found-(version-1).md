@@ -327,41 +327,39 @@ Requires Frac.toDecimal to return a BigDecimal and this:
 /**
  * Creates a BigDecimal from an infinite series.
  * 
- * @param {Symbol} generalTerm - The general term to be substituted
- * @param {Symbol} variable - The variable to be substituted with the index of each term
+ * @param {Function} generalTerm - The function representing the general term with one bigInt parameter and one BigDecimal result
  * @param {bigInt} i - The lower bound of the infinite series, defaults to 0
  * @returns {BigDecimal}
  */
 BigDecimal.fromInfiniteSeries = function(generalTerm, variable, i) {
     i = i || bigInt.zero;
-    var current, decimal = new BigDecimal(bigInt.zero, bigInt.zero), p = BigDecimal.getSafePrecision();
-    while(!BigDecimal.isNegligible(current, decimal)) {
+    var current, decimal = new BigDecimal(bigInt.zero, bigInt.zero);
+    do {
         //add current term
-        _.mutatingAdd(decimal, current = generalTerm.sub(variable, Symbol.integer(i)).toDecimal(p));
+        _.mutatingAdd(decimal, current = generalTerm(i));
         
         //advance index by one
         i = i.next();
-    }
+    } while(!BigDecimal.isNegligible(current, decimal));
 }
 
 /**
  * Creates a BigDecimal from an infinite product.
  * 
- * @param {Symbol} generalTerm - The general term to be substituted
- * @param {Symbol} variable - The variable to be substituted with the index of each term
+ * @param {Function} generalTerm - The function representing the general term with one bigInt parameter and one BigDecimal result
  * @param {bigInt} i - The lower bound of the infinite product, defaults to 1
  * @returns {BigDecimal}
  */
 BigDecimal.fromInfiniteProduct = function(generalTerm, variable, i) {
     i = i || bigInt.one;
-    var current, decimal = new BigDecimal(bigInt.one, bigInt.zero), p = BigDecimal.getSafePrecision();
-    while(!BigDecimal.isNegligible(current, decimal) || !BigDecimal.isNegligible(_.mutatingSubtract(current, 1), decimal)) {
+    var current, decimal = new BigDecimal(bigInt.one, bigInt.zero);
+    do {
         //multiply current term
-        _.mutatingMultiply(decimal, current = generalTerm.sub(variable, Symbol.integer(i)).toDecimal(p));
+        _.mutatingMultiply(decimal, current = generalTerm(i));
         
         //advance index by one
         i = i.next();
-    }
+    } while(!BigDecimal.isNegligible(current, decimal) || !BigDecimal.isNegligible(_.mutatingSubtract(current, 1), decimal));
 }
 ```
 
@@ -385,9 +383,8 @@ function BigDecimalGenerator(generalTerm, variable, i, partial, preciseTo) {
 /**
  * Creates a BigDecimalGenerator from an infinite series with a partial sum.
  * 
- * @param {Symbol} generalTerm - The general term to be substituted if a more accurate value is requested
- * @param {Symbol|String} variable - The variable to be substituted with the index of each term
- * @param {bigInt|String|Number} i - The index of the last term of the partial sum
+ * @param {Function} generalTerm - The function representing the general term with one bigInt parameter and one Frac result, to be called if a more accurate value is requested
+ * @param {bigInt} i - The index of the last term of the partial sum
  * @param {Frac} partialSum - The current partial sum of the infinite series
  * @param {Number} preciseTo - The number of decimals that this partial sum is accurate to
  * @returns {BigDecimalGenerator}
@@ -401,9 +398,9 @@ BigDecimalGenerator.fromInfiniteSeries = function(generalTerm, variable, i, part
             var p = BigDecimal.getSafePrecision(), current;
             do {
                 //add current term
-                this.partial = this.partial.add(current = this.generalTerm.sub(this.variable, Symbol.integer(this.i)));
+                this.partial = this.partial.add(current = this.generalTerm(this.i));
                 //Or if mutating Parser operations support Fracs: 
-                //_.mutatingAdd(this.partial, current = this.generalTerm.sub(this.variable, Symbol.integer(this.i)));
+                //_.mutatingAdd(this.partial, current = this.generalTerm(this.i));
         
                 //advance index by one
                 this.i = this.i.next();
@@ -418,9 +415,8 @@ BigDecimalGenerator.fromInfiniteSeries = function(generalTerm, variable, i, part
 /**
  * Creates a BigDecimalGenerator from an infinite product with a partial product.
  * 
- * @param {Symbol} generalTerm - The general term to be substituted if a more accurate value is requested
- * @param {Symbol|String} variable - The variable to be substituted with the index of each term
- * @param {bigInt|String|Number} i - The index of the last term of the partial product
+ * @param {Function} generalTerm - The function representing the general term with one bigInt parameter and one Frac result, to be called if a more accurate value is requested
+ * @param {bigInt} i - The index of the last term of the partial product
  * @param {Frac} partialProduct - The current partial product of the infinite product
  * @param {Number} preciseTo - The number of decimals that this partial product is accurate to
  * @returns {BigDecimalGenerator}
@@ -432,9 +428,9 @@ BigDecimalGenerator.fromInfiniteProduct = function(generalTerm, variable, i, par
             var p = BigDecimal.getSafePrecision(), current;
             do {
                 //multiply current term
-                this.partial = this.partial.multiply(current = this.generalTerm.sub(this.variable, Symbol.integer(this.i)));
+                this.partial = this.partial.multiply(current = this.generalTerm(this.i));
                 //Or if mutating Parser operations support Fracs: 
-                //_.mutatingMultiply(this.partial, current = this.generalTerm.sub(this.variable, Symbol.integer(this.i)));
+                //_.mutatingMultiply(this.partial, current = this.generalTerm(this.i));
         
                 //advance index by one
                 this.i = this.i.next();
@@ -449,8 +445,7 @@ BigDecimalGenerator.fromInfiniteProduct = function(generalTerm, variable, i, par
 /**
  * Creates a BigDecimalGenerator from an infinite series where each term depends on the previous term and a partial sum.
  * 
- * @param {Symbol} generalTerm - The general term to be substituted if a more accurate value is requested
- * @param {Symbol|String} variable - The variable to be substituted with the previous term in each term
+ * @param {Function} generalTerm - The function representing the general term with one bigInt parameter and one Frac result, to be called if a more accurate value is requested
  * @param {Frac} partialProduct - The current partial sum of the infinite series
  * @param {Number} preciseTo - The number of decimals that this partial sum is accurate to
  * @returns {BigDecimalGenerator}
@@ -464,9 +459,9 @@ BigDecimalGenerator.fromBootstrapSeries(generalTerm, variable, partialSum, preci
             var p = BigDecimal.getSafePrecision(), current;
             do {
                 //add current term
-                this.partial = this.partial.add(current = this.generalTerm.sub(this.variable, Symbol.integer(this.partial)));
+                this.partial = this.partial.add(current = this.generalTerm(this.partial));
                 //Or if mutating Parser operations support Fracs: 
-                //_.mutatingAdd(this.partial, current = this.generalTerm.sub(this.variable, Symbol.integer(this.partial)));
+                //_.mutatingAdd(this.partial, current = this.generalTerm(this.partial));
             } while(!BigDecimal.isNegligible(current.toDecimal(p), this.partial.toDecimal(p)))
             this.preciseTo = prec;
         }
@@ -592,9 +587,23 @@ _.parseDecimal(str) {
 ### 8.5. Functions to import from BigInteger.js [BONUS]
 There are a number of functions in BigInteger.js that are not part of nerdamer.
 Aside from implementing the functions from the built-in Math object, why not reference some from BigInteger.js too? :wink:
-Function
--
 
+- [_.compare](https://github.com/peterolson/BigInteger.js#comparenumber)
+- [_.compareAbs](https://github.com/peterolson/BigInteger.js#compareabsnumber)
+- [_.divmod](https://github.com/peterolson/BigInteger.js#divmodnumber)
+- [_.isDivisibleBy](https://github.com/peterolson/BigInteger.js#isdivisiblebynumber)
+- [_.isEven](https://github.com/peterolson/BigInteger.js#iseven)
+- [_.isNegative](https://github.com/peterolson/BigInteger.js#isnegative)
+- [_.isOdd](https://github.com/peterolson/BigInteger.js#isodd)
+- [_.isPositive](https://github.com/peterolson/BigInteger.js#ispositive)
+- [_.isPrime](https://github.com/peterolson/BigInteger.js#isprime)
+- [_.isUnit](https://github.com/peterolson/BigInteger.js#isunit) (Should be modified to support i and -i)
+- [_.isZero](https://github.com/peterolson/BigInteger.js#iszero)
+- [_.modInv](https://github.com/peterolson/BigInteger.js#modinvmod)
+- [_.modPow](https://github.com/peterolson/BigInteger.js#modpowexp-mod)
+- [_.square](https://github.com/peterolson/BigInteger.js#square)
+
+These should probably be able to be used from nerdamer itself, e.g. nerdamer("isEven(2)")
 
 ### 8.6. Abstracting Math2
 For functions that cannot return finite decimals, infinite series or infinite products should be used to provide decimal values when PARSE2NUMBER is set or evaluate() is called.
