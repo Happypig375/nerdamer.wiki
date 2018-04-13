@@ -295,7 +295,10 @@ Like Alternative 1 but the other way around. `a.add(b)` would return a new Symbo
 Note that both alternatives require rewriting of all code from Section 5 onwards.
 
 ## 6. Constructing via infinite series or infinite products
-BigDecimals should be able to be constructed from an infinite series or an infinite product.
+Since all elementary functions and most special functions are analytic, they can be defined as an infinite series.
+Therefore, BigDecimals should be able to be constructed from an infinite series or an infinite product.
+Construction from an infinite product is included in case it is needed.
+
 Requires Frac.toDecimal to return a BigDecimal and this:
 ```diff
         //forces the symbol to be returned as a decimal
