@@ -82,7 +82,7 @@ BigDecimal.simplify = function(n) {
     }
 };
 
-//For add and subtract
+//For add, subtract and divide
 BigDecimal.equateExponents = function(a, b) {
     if(a.exponent.lt(b.exponent)) BigDecimal.scaleToExponent(b, a.exponent);
     else BigDecimal.scaleToExponent(a, b.exponent);
@@ -486,14 +486,27 @@ All functions in the following two sections would work on BigDecimals and have a
 
 ### 8.1. JavaScript operations/functions to implement
 # EXPRESS FOLLOWING AS DEPENDENCY TREE
-JavaScript Operation | Equivalent
--|-
+JavaScript Operation | Equivalent | Pseudo-implementation with BigDecimals
+-|-|-
+x+=y|_.mutatingAdd(x,y) (ASSUMING type of x is wider than y)|BigDecimal.equateExponents(x, y); BigDecimal.simplify(new BigDecimal(x.mantissa.add(y.mantissa), x.exponent))
+x-=y|_.mutatingSubtract(x,y) (ASSUMING type of x is wider than y)|BigDecimal.equateExponents(x, y); BigDecimal.simplify(new BigDecimal(x.mantissa.subtract(y.mantissa), x.exponent))
+x*=y|_.mutatingMultiply(x,y) (ASSUMING type of x is wider than y)|BigDecimal.simplify(new BigDecimal(x.mantissa.multiply(y.mantissa), x.exponent.multiply(y.exponent)))
+x/=y|_.mutatingDivide(x,y) (ASSUMING type of x is wider than y)|BigDecimal.equateExponents(x, y); new Frac(x.mantissa, y.mantissa).toDecimal(BigDecimal.getSafePrecision())
+x%=y|_.mutatingMod(x,y) (ASSUMING type of x is wider than y)|BigDecimal.equateExponents(x, y); BigDecimal.simplify(new BigDecimal(x.mantissa.mod(y.mantissa), x.exponent))
+x++ (mutating)|_.mutatingInc(x) or \_.mutatingIncrement(x)|x += 1
+x-- (mutating)|_.mutatingDec(x) or \_.mutatingDecrement(x)|x -= 1
+x=-x|_.mutatingNegate(x)|x.mantissa=x.mantissa.negate();x
+x<<=y|_.mutatingLShift(x,y) or \_.mutatingLeftShift(x,y) (ASSUMING type of x is wider than y)|_(See Section 8.1.1)_
+x>>=y|_.mutatingRShift(x,y) or \_.mutatingRightShift(x,y) (ASSUMING type of x is wider than y)|_(See Section 8.1.1)_
+x&=y|_.mutatingAnd(x,y) (ASSUMING type of x is wider than y)
+x\|=y|_.mutatingOr(x,y) (ASSUMING type of x is wider than y)
+x^=y|_.mutatingXor(x,y) (ASSUMING type of x is wider than y)
+x=~x|_.mutatingNot(x)
 x+y|_.add(x,y)
 x-y|_.subtract(x,y)
 x*y|_.multiply(x,y)
 x/y|_.divide(x,y)
 x%y|_.mod(x,y)
-x**y or Math.pow(x,y)|_.pow(x,y)
 x++ (NOT mutating)|_.inc(x) or \_.increment(x)
 x-- (NOT mutating)|_.dec(x) or \_.decrement(x)
 +x|_.parse(x)
@@ -511,21 +524,6 @@ x>y|_.greater(x,y) or \_.gt(x,y)
 x<=y|_.lesserOrEquals(x,y) or \_.leq(x,y)
 x>=y|_.greaterOrEquals(x,y) or \_.geq(x,y)
 x=y|x=y
-x+=y|_.mutatingAdd(x,y) (ASSUMING type of x is wider than y)
-x-=y|_.mutatingSubtract(x,y) (ASSUMING type of x is wider than y)
-x*=y|_.mutatingMultiply(x,y) (ASSUMING type of x is wider than y)
-x/=y|_.mutatingDivide(x,y) (ASSUMING type of x is wider than y)
-x%=y|_.mutatingMod(x,y) (ASSUMING type of x is wider than y)
-x**=y|_.mutatingPow(x,y) (ASSUMING type of x is wider than y)
-x++ (mutating)|_.mutatingInc(x) or \_.mutatingIncrement(x)
-x-- (mutating)|_.mutatingDec(x) or \_.mutatingDecrement(x)
-x=-x|_.mutatingNegate(x)
-x<<=y|_.mutatingLShift(x,y) or \_.mutatingLeftShift(x,y) (ASSUMING type of x is wider than y)
-x>>=y|_.mutatingRShift(x,y) or \_.mutatingRightShift(x,y) (ASSUMING type of x is wider than y)
-x&=y|_.mutatingAnd(x,y) (ASSUMING type of x is wider than y)
-x\|=y|_.mutatingOr(x,y) (ASSUMING type of x is wider than y)
-x^=y|_.mutatingXor(x,y) (ASSUMING type of x is wider than y)
-x=~x|_.mutatingNot(x)
 Math.abs(x)|MathD.abs(x)
 Math.acos(x)|MathD.acos(x)
 Math.acosh(x)|MathD.acosh(x)
@@ -547,6 +545,8 @@ Math.log10(x)|MathD.log10(x)
 Math.log2(x)|MathD.log2(x)
 Math.max([x[, y[, …]]])|MathD.max([x[, y[, …]]])
 Math.min([x[, y[, …]]])|MathD.min([x[, y[, …]]])
+x**y or Math.pow(x,y)|_.pow(x,y)
+x**=y|_.mutatingPow(x,y) (ASSUMING type of x is wider than y)
 Math.random()|MathD.random()
 Math.round(x)|MathD.round(x)
 Math.sign(x)|MathD.sign(x)
@@ -557,13 +557,38 @@ Math.tan(x)|MathD.tan(x)
 Math.tanh(x)|MathD.tanh(x)
 Math.trunc(x)|MathD.trunc(x)
 
+#### 8.1.1. Problem with shifting operators
+Should we allow decimals in shifting operators?
+This will resolve into one of the following:
+
+a. Disallow decimals
+This is in accordance to most programming languages.
+Attempting to use decimals with shifting operators will result in an Error.
+
+b. Silently convert to integers
+All decimals will be floored to an integer.
+0.4<<1 will result in 0 while 2.2>>1 will result in 1.
+
+c. Implement as multiplication or division of 2
+0.4<<1 will be 0.8 while 2.2>>1 will be 1.1.
+This means that 1>>1 will be 0.5 instead of 0.
+Wolfram Alpha uses this option but it computes (0.1*10)>>1 as 0.5 while 1>>1 results in 0.
+
+d. Treat decimals differently from integers
+1>>1 will be 0 while 0.5<<1 will be 1.
+This also means that (0.5<<1)>>1 will be 0.
+So, (x<<1)>>1 cannot be simplified.
+
+e. Leave as unevaluated
+Similarly to how Wolfram Alpha handles BitAnd[2.2, 1].
+
 ### 8.2. Functions to implement for the sake of communicating with external math functions (see Section 13)
 JavaScript Operation | Equivalent
 -|-
 x===y|_.identical(x,y)
 x!==y|_.notIdentical(x,y)
-x>>>y|_.uRightShift(x,y)
-x>>>=y|_.mutatingURightShift(x,y)
+x>>>y|_.uRightShift(x,y)|_(See Section 8.1.1)_
+x>>>=y|_.mutatingURightShift(x,y)|_(See Section 8.1.1)_
 Math.clz32(x)|MathD.clz32(x)
 Math.expm1(x)|MathD.expm1(x)
 Math.fround(x)|MathD.fround(x)
@@ -576,7 +601,7 @@ Math.toSource()|MathD.toSource()
 
 ### 8.4. Function for parsing a decimal
 ```js
-_.parseDecimal(str) {
+_.parseDecimal = function(str) {
     var i = str.indexOf('.');
     //str is an integer if it contains no .
     if (i === -1) return BigDecimal.integer(str);
@@ -716,6 +741,7 @@ Like this:
 ```
 
 ## 9. Initial functions to implement
+
 
 ## 10. Exposing the API to Expression
 
