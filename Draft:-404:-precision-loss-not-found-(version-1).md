@@ -104,7 +104,11 @@ BigDecimal.areCloseEnough = function(n1, n2, p /*precision*/) {
 {
     var comparison = ['eq', 'equals', 'neq', 'gt', 'lt', 'geq', 'leq'];
     for(x in comparison)
-        BigDecimal.prototype[comparison[x]] = function(n) { return this.mantissa[comparison[x]](n.mantissa) && this.exponent[comparison[x]](n.exponent); };
+        BigDecimal.prototype[comparison[x]] = function(n) {
+             var a = this.clone(), b = n.clone();
+             BigDecimal.equateExponents(a, b);
+             return a.mantissa[comparison[x]](b.mantissa);
+        };
 }
 
 //For the following...
@@ -493,39 +497,39 @@ x-=y|_.mutatingSubtract(x,y) (ASSUMING type of x is wider than y)|BigDecimal.equ
 x*=y|_.mutatingMultiply(x,y) (ASSUMING type of x is wider than y)|BigDecimal.simplify(new BigDecimal(x.mantissa.multiply(y.mantissa), x.exponent.multiply(y.exponent)))
 x/=y|_.mutatingDivide(x,y) (ASSUMING type of x is wider than y)|BigDecimal.equateExponents(x, y); new Frac(x.mantissa, y.mantissa).toDecimal(BigDecimal.getSafePrecision())
 x%=y|_.mutatingMod(x,y) (ASSUMING type of x is wider than y)|BigDecimal.equateExponents(x, y); BigDecimal.simplify(new BigDecimal(x.mantissa.mod(y.mantissa), x.exponent))
-x++ (mutating)|_.mutatingInc(x) or \_.mutatingIncrement(x)|x += 1
-x-- (mutating)|_.mutatingDec(x) or \_.mutatingDecrement(x)|x -= 1
+x++ (mutating)|_.mutatingInc(x) or \_.mutatingIncrement(x)|_.mutatingAdd(x,1)
+x-- (mutating)|_.mutatingDec(x) or \_.mutatingDecrement(x)|_.mutatingSubtract(x,1)
 x=-x|_.mutatingNegate(x)|x.mantissa=x.mantissa.negate();x
 x<<=y|_.mutatingLShift(x,y) or \_.mutatingLeftShift(x,y) (ASSUMING type of x is wider than y)|_(See Section 8.1.1)_
 x>>=y|_.mutatingRShift(x,y) or \_.mutatingRightShift(x,y) (ASSUMING type of x is wider than y)|_(See Section 8.1.1)_
-x&=y|_.mutatingAnd(x,y) (ASSUMING type of x is wider than y)
-x\|=y|_.mutatingOr(x,y) (ASSUMING type of x is wider than y)
-x^=y|_.mutatingXor(x,y) (ASSUMING type of x is wider than y)
-x=~x|_.mutatingNot(x)
-x+y|_.add(x,y)
-x-y|_.subtract(x,y)
-x*y|_.multiply(x,y)
-x/y|_.divide(x,y)
-x%y|_.mod(x,y)
-x++ (NOT mutating)|_.inc(x) or \_.increment(x)
-x-- (NOT mutating)|_.dec(x) or \_.decrement(x)
-+x|_.parse(x)
--x|_.negate(x)
-x<<y|_.lshift(x,y) or \_.leftshift(x,y)
-x>>y|_.rshift(x,y) or \_.rightshift(x,y)
-x&y|_.and(x,y)
-x\|y|_.or(x,y)
-x^y|_.xor(x,y)
-~x|_.not(x)
-x==y|_.equals(x,y) or \_.eq(x,y)
-x!=y|_.notEquals or \_.neq(x,y)
-x<y|_.lesser(x,y) or \_.lt(x,y)
-x>y|_.greater(x,y) or \_.gt(x,y)
-x<=y|_.lesserOrEquals(x,y) or \_.leq(x,y)
-x>=y|_.greaterOrEquals(x,y) or \_.geq(x,y)
-x=y|x=y
-Math.abs(x)|MathD.abs(x)
-Math.acos(x)|MathD.acos(x)
+x&=y|_.mutatingAnd(x,y) (ASSUMING type of x is wider than y)|BigDecimal.scaleToExponent(x,0);BigDecimal.scaleToExponent(y,0);x.mantissa.and(y.mantissa)
+x\|=y|_.mutatingOr(x,y) (ASSUMING type of x is wider than y)|BigDecimal.scaleToExponent(x,0);BigDecimal.scaleToExponent(y,0);x.mantissa.or(y.mantissa)
+x^=y|_.mutatingXor(x,y) (ASSUMING type of x is wider than y)|BigDecimal.scaleToExponent(x,0);BigDecimal.scaleToExponent(y,0);x.mantissa.xor(y.mantissa)
+x=~x|_.mutatingNot(x)|BigDecimal.scaleToExponent(x,0);BigDecimal.scaleToExponent(y,0);x.mantissa.not(y.mantissa)
+x+y|_.add(x,y)|_.mutatingAdd(x.clone(), y.clone())
+x-y|_.subtract(x,y)|_.mutatingSubtract(x.clone(), y.clone())
+x*y|_.multiply(x,y)|_.mutatingMultiply(x.clone(), y.clone())
+x/y|_.divide(x,y)|_.mutatingDivide(x.clone(), y.clone())
+x%y|_.mod(x,y)|_.mutatingMod(x.clone(), y.clone())
+x++ (NOT mutating)|_.inc(x) or \_.increment(x)|_.mutatingInc(x.clone())
+x-- (NOT mutating)|_.dec(x) or \_.decrement(x)|_.mutatingDec(x.clone())
++x|_.parse(x)|__(already implemented)__
+-x|_.negate(x)|_.mutatingNegate(x.clone())
+x<<y|_.lshift(x,y) or \_.leftshift(x,y)|_.mutatingLShift(x.clone(),y.clone())
+x>>y|_.rshift(x,y) or \_.rightshift(x,y)|_.mutatingRShift(x.clone(),y.clone())
+x&y|_.and(x,y)|_.mutatingAnd(x.clone(), y.clone())
+x\|y|_.or(x,y)|_.mutatingOr(x.clone(), y.clone())
+x^y|_.xor(x,y)|_.mutatingXor(x.clone(), y.clone())
+~x|_.not(x)|_.mutatingNot(x.clone())
+x==y|_.equals(x,y) or \_.eq(x,y)|x.equals(y)
+x!=y|_.notEquals or \_.neq(x,y)|x.neq(y)
+x<y|_.lesser(x,y) or \_.lt(x,y)|x.lt(y)
+x>y|_.greater(x,y) or \_.gt(x,y)|x.gt(y)
+x<=y|_.lesserOrEquals(x,y) or \_.leq(x,y)|x.leq(y)
+x>=y|_.greaterOrEquals(x,y) or \_.geq(x,y)|x.geq(y)
+x=y|x=y|x=y
+Math.abs(x)|MathD.abs(x)|var n = x.clone(); n.mantissa = n.mantissa.abs(); n
+Math.acos(x)|MathD.acos(x)|
 Math.acosh(x)|MathD.acosh(x)
 Math.asin(x)|MathD.asin(x)
 Math.asinh(x)|MathD.asinh(x)
