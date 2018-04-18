@@ -477,19 +477,39 @@ BigDecimalGenerator.fromBootstrapSeries(generalTerm, partialSum, preciseTo) {
 }
 ```
 
+The decimal generators of constants like pi and e will be stored in the Parser.
+Whenever nerdamer evaluates an expression, the generate() method of each generator will be called and each of their values will be stored in the respective fields in MathD.
+
+Like this:
+(Initialization)
+```js
+        _.PI = BigDecimalGenerator.fromInfiniteSeries(function(k){return _.ifactorial(k).multiply(2).divide(_.idfactorial(k.multiply(2).next()))}, bigInt[100], Frac.quick('69857222584256563248421626232855718905618239601272387446360031947601767526320570368','22236244569910437892880691136109856086794490658698290303471308035343578465879432175'), 30),
+        _.E = BigDecimalGenerator.fromInfiniteSeries(function(k){return Frac.quick(bigInt[3].minus(k.square().multiply(4)),_.ifactorial(k.multiply(2).next()))}, bigInt[30], Frac.quick('41810487026297450678630938607562589344797971920562745147744661141255717033116978111','15381218602340145418207782187170461431091046332970787972709270893363200000000000000'), 83),
+        _.SQRT2 = BigDecimalGenerator.fromInfiniteSeries(function(k){return Frac.quick(_.ifactorial(k.multiply(2).next()),bigInt[2].pow(k.multiply(3).next()).multiply(_.ifactorial(k).square())}, bigInt[105], Frac.quick('11799772793954915567626029419139823535513556097082996259637480088230036296369382361445481881759','8343699359066055009355553539724812947666814540455674882605631280555545803830627148527195652096'), 30),
+        _.SQRT1_2 = BigDecimalGenerator.fromInfiniteSeries(Frac.quick(_.ifactorial(k.multiply(2).next()),bigInt[2].pow(k.multiply(3).add(2)).multiply(_.ifactorial(k).square())), bigInt[105], Frac.quick('11799772793954915567626029419139823535513556097082996259637480088230036296369382361445481881759','16687398718132110018711107079449625895333629080911349765211262561111091607661254297054391304192'), 31)
+```
+(Whenever an expression is evaluated)
+```js
+        MathD.PI = _.PI.generate();
+        MathD.E = _.E.generate();
+        MathD.SQRT2 = _.SQRT2.generate();
+        MathD.SQRT1_2 = _.SQRT1_2.generate();
+```
+
+# Implement Math.LN2, Math.LN10, Math.LOG2E and LOG10E
 ## 8. An arbitrarily precise Math object
-The Parser currently both parses symbols and abstracts math operations. I propose to separate the math functions inside the Parser that can use only abstract operations into Math2.
+The Parser currently both parses symbols and abstracts math operations. I propose to separate the math functions inside the Parser that can be made to only use abstract operations into Math2.
+
+Therefore, the Parser must have functionality of all JavaScript math operators, and a new MathD object must be made to  have functionality equivalent to the built-in Math object (and nothing more).
 
 The Math2 object should be entirely dependent on the Parser and MathD, not referencing any implementation details like Number, bigInt, Frac, Symbol or BigDecimal.
 
 #### The Math2 object also should not use any mutating methods nor clone() for easier implementation of Section 13.
 
-Therefore, the Parser must have functionality of all JavaScript math operators, and the MathD object must have functionality equivalent to the built-in Math object (and nothing more).
-
 All functions in the following two sections would work on BigDecimals and have arbitrary precision, and never mutate the arguments.
 
 ### 8.1. JavaScript operations/functions to implement
-Each implementation may rely on bigInteger.js, BigDecimal methods or functions that come before it.
+Each implementation may rely on bigInteger.js, BigDecimal methods, fields of mathematical constants in MathD or functions that came before it.
 For simplicity's sake, BigDecimal.fromInfiniteSeries(function(k){...},0) is simplified to sum(...).
 
 JavaScript Operation | Equivalent | Pseudo-implementation with BigDecimals
@@ -531,13 +551,13 @@ x<=y|_.lesserOrEquals(x,y) or \_.leq(x,y)|x.leq(y)
 x>=y|_.greaterOrEquals(x,y) or \_.geq(x,y)|x.geq(y)
 x=y|x=y|x=y
 Math.exp(x)|MathD.exp(x)|sum(x^k/k!)
-Math.log(x)|MathD.log(x)|
-Math.log10(x)|MathD.log10(x)
-Math.log2(x)|MathD.log2(x)
-x**y or Math.pow(x,y)|_.pow(x,y)
+Math.log(x)|MathD.log(x)|2(x-1)/(x+1)sum(1/(2k+1)((x-1)^2/(x+1)^2)^k)
+Math.log10(x)|MathD.log10(x)|MathD.log(x)/MathD.LN10
+Math.log2(x)|MathD.log2(x)|MathD.log(x)/MathD.LN2
+x**y or Math.pow(x,y)|_.pow(x,y)|MathD.exp(y*MathD.log(x))
 x**=y|_.mutatingPow(x,y) (ASSUMING type of x is wider than y)
 Math.abs(x)|MathD.abs(x)|var n = x.clone(); n.mantissa = n.mantissa.abs(); n
-Math.acos(x)|MathD.acos(x)
+Math.acos(x)|MathD.acos(x)|
 Math.acosh(x)|MathD.acosh(x)
 Math.asin(x)|MathD.asin(x)
 Math.asinh(x)|MathD.asinh(x)
@@ -724,26 +744,6 @@ For example:
 +               //done
 +               return r;
 +           }
-```
-
-### 8.7. Mathematical constants
-The decimal generators of constants like pi and e will be stored in the Parser.
-Whenever nerdamer evaluates an expression, the generate() method of each generator will be called and each of their values will be stored in the respective fields in MathD.
-
-Like this:
-(Initialization)
-```js
-        _.PI = BigDecimalGenerator.fromInfiniteSeries(function(k){return _.ifactorial(k).multiply(2).divide(_.idfactorial(k.multiply(2).next()))}, bigInt[100], Frac.quick('69857222584256563248421626232855718905618239601272387446360031947601767526320570368','22236244569910437892880691136109856086794490658698290303471308035343578465879432175'), 30),
-        _.E = BigDecimalGenerator.fromInfiniteSeries(function(k){return Frac.quick(bigInt[3].minus(k.square().multiply(4)),_.ifactorial(k.multiply(2).next()))}, bigInt[30], Frac.quick('41810487026297450678630938607562589344797971920562745147744661141255717033116978111','15381218602340145418207782187170461431091046332970787972709270893363200000000000000'), 83),
-        _.SQRT2 = BigDecimalGenerator.fromInfiniteSeries(function(k){return Frac.quick(_.ifactorial(k.multiply(2).next()),bigInt[2].pow(k.multiply(3).next()).multiply(_.ifactorial(k).square())}, bigInt[105], Frac.quick('11799772793954915567626029419139823535513556097082996259637480088230036296369382361445481881759','8343699359066055009355553539724812947666814540455674882605631280555545803830627148527195652096'), 30),
-        _.SQRT1_2 = BigDecimalGenerator.fromInfiniteSeries(Frac.quick(_.ifactorial(k.multiply(2).next()),bigInt[2].pow(k.multiply(3).add(2)).multiply(_.ifactorial(k).square())), bigInt[105], Frac.quick('11799772793954915567626029419139823535513556097082996259637480088230036296369382361445481881759','16687398718132110018711107079449625895333629080911349765211262561111091607661254297054391304192'), 31)
-```
-(Whenever an expression is evaluated)
-```js
-        MathD.PI = _.PI.generate();
-        MathD.E = _.E.generate();
-        MathD.SQRT2 = _.SQRT2.generate();
-        MathD.SQRT1_2 = _.SQRT1_2.generate();
 ```
 
 ## 9. Initial functions to implement
