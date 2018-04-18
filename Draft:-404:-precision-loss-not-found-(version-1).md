@@ -489,7 +489,9 @@ Therefore, the Parser must have functionality of all JavaScript math operators, 
 All functions in the following two sections would work on BigDecimals and have arbitrary precision, and never mutate the arguments.
 
 ### 8.1. JavaScript operations/functions to implement
-# EXPRESS FOLLOWING AS DEPENDENCY TREE
+Each implementation may rely on bigInteger.js, BigDecimal methods or functions that come before it.
+For simplicity's sake, BigDecimal.fromInfiniteSeries(function(k){...},0) is simplified to sum(...).
+
 JavaScript Operation | Equivalent | Pseudo-implementation with BigDecimals
 -|-|-
 x+=y|_.mutatingAdd(x,y) (ASSUMING type of x is wider than y)|BigDecimal.equateExponents(x, y); BigDecimal.simplify(new BigDecimal(x.mantissa.add(y.mantissa), x.exponent))
@@ -528,8 +530,14 @@ x>y|_.greater(x,y) or \_.gt(x,y)|x.gt(y)
 x<=y|_.lesserOrEquals(x,y) or \_.leq(x,y)|x.leq(y)
 x>=y|_.greaterOrEquals(x,y) or \_.geq(x,y)|x.geq(y)
 x=y|x=y|x=y
+Math.exp(x)|MathD.exp(x)|sum(x^k/k!)
+Math.log(x)|MathD.log(x)|
+Math.log10(x)|MathD.log10(x)
+Math.log2(x)|MathD.log2(x)
+x**y or Math.pow(x,y)|_.pow(x,y)
+x**=y|_.mutatingPow(x,y) (ASSUMING type of x is wider than y)
 Math.abs(x)|MathD.abs(x)|var n = x.clone(); n.mantissa = n.mantissa.abs(); n
-Math.acos(x)|MathD.acos(x)|
+Math.acos(x)|MathD.acos(x)
 Math.acosh(x)|MathD.acosh(x)
 Math.asin(x)|MathD.asin(x)
 Math.asinh(x)|MathD.asinh(x)
@@ -540,17 +548,11 @@ Math.cbrt(x)|MathD.cbrt(x)
 Math.ceil(x)|MathD.ceil(x)
 Math.cos(x)|MathD.cos(x)
 Math.cosh(x)|MathD.cosh(x)
-Math.exp(x)|MathD.exp(x)
 Math.floor(x)|MathD.floor(x)
 Math.hypot([x[, y[, …]]])|MathD.hypot([x[, y[, …]]])
 Math.imul(x, y)|MathD.imul(x, y)
-Math.log(x)|MathD.log(x)
-Math.log10(x)|MathD.log10(x)
-Math.log2(x)|MathD.log2(x)
 Math.max([x[, y[, …]]])|MathD.max([x[, y[, …]]])
 Math.min([x[, y[, …]]])|MathD.min([x[, y[, …]]])
-x**y or Math.pow(x,y)|_.pow(x,y)
-x**=y|_.mutatingPow(x,y) (ASSUMING type of x is wider than y)
 Math.random()|MathD.random()
 Math.round(x)|MathD.round(x)
 Math.sign(x)|MathD.sign(x)
