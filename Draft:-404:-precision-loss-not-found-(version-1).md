@@ -502,7 +502,95 @@ The Parser currently both parses symbols and abstracts math operations. I propos
 
 Therefore, the Parser must have functionality of all JavaScript math operators, and a new MathD object must be made to  have functionality equivalent to the built-in Math object (and nothing more).
 
+For functions that cannot return finite decimals, infinite series or infinite products should be used to provide decimal values when PARSE2NUMBER is set or evaluate() is called.
+
+I propose that all functions in Math2 that cannot depend on Parser and MathD entirely be moved out into the Parser.
+This avoids the current near-spaghetti code that mixes logic when an integer is encountered and fraction is encountered.
+
 The Math2 object should be entirely dependent on the Parser and MathD, not referencing any implementation details like Number, bigInt, Frac, Symbol or BigDecimal.
+
+For example:
+```diff
++       //More precise than built-in Math object
++       MathD = {
++           exp: function(x) {
++               return BigDecimal.fromInfiniteSeries(function(k){return _.divide(_.pow(x,Symbol.integer(k)), _.ifactorial(k)));
++           }
++       },
+        //This object holds additional functions for nerdamer. Think of it as an extension of the Math object.
+        //I really don't like touching objects which aren't mine hence the reason for Math2. The names of the 
+        //functions within are pretty self-explanatory.
+        Math2 = {
+@@ -904 @@
+            },
+-           //factorial
+-           bigfactorial: function(x) {
+-               var retval = new Frac(1);
+-               for (var i = 2; i <= x; i++) 
+-                   retval = retval.multiply(new Frac(i));
+-               return retval;
+-           },
+            //https://en.wikipedia.org/wiki/Logarithm#Calculation
+@@ -927 @@
+                    retval = retval.add(r);
+                    
+                }
+                return retval.multiply(new Frac(2));
+            },
+-           //the factorial function but using the big library instead
+-           factorial: function(x) {
+-               if(x < 0)
+-                   throw new Error('factorial not defined for negative numbers');
+-               var retval=1;
+-               for (var i = 2; i <= x; i++) retval = retval * i;
+-               return retval;
+-           },
+-           //double factorial
+-           dfactorial: function(x) {
+-               var even = x % 2 === 0;
+-               // If x = even then n = x/2 else n = (x-1)/2
+-               var n = even ? x/2 : (x+1)/2; 
+-               //the return value
+-               var r = new Frac(1);
+-               //start the loop
+-               if(even)
+-                   for(var i=1; i<=n; i++)
+-                       r = r.multiply(new Frac(2).multiply(new Frac(i)));
+-               else
+-                   for(var i=1; i<=n; i++)
+-                       r = r.multiply(new Frac(2).multiply(new Frac(i)).subtract(new Frac(1)));
+-               //done
+-               return r;
+-            },
+            GCD: function() {
+                var args = arrayUnique([].slice.call(arguments)
+@@ @@
++          //integer factorial
++           _.ifactorial = function(x) {
++               if(x.isNegative())
++                   throw new Error('factorial not defined for negative numbers');
++               var retval = bigInt[1];
++               for (var i = bigInt[2]; i.leq(x); i = i.next()) retval = retval.multiply(i);
++               return retval;
++           };
++           //integer double factorial
++           _.idfactorial = function(x) {
++               // If x = even then n = x/2 else n = (x+1)/2
++               var n = x.isEven() ? x.divide(2) : x.next().divide(2); 
++               //the return value
++               var r = Frac.integer(1);
++               //start the loop
++               if(x.isEven())
++                   for(var i = bigInt[1]; i.leq(n); i = i.next())
++                       r = r.multiply(Frac.integer(2).multiply(Frac.integer(i)));
++               else
++                   for(var i = bigInt[1]; i.leq(n); i = i.next())
++                       r = r.multiply(Frac.integer(2).multiply(Frac.integer(i)).subtract(Frac.integer(1)));
++               //done
++               return r;
++           }
++           _.icombination = function(n, r) { return _.ifactorial(n).divide(_.ifactorial(n.subtract(r)).multiply(_.ifactorial(r))); };
+```
 
 #### The Math2 object also should not use any mutating methods nor clone() for easier implementation of Section 13.
 
@@ -511,6 +599,10 @@ All functions in the following two sections would work on BigDecimals and have a
 ### 8.1. JavaScript operations/functions to implement
 Each implementation may rely on bigInteger.js, BigDecimal methods, fields of mathematical constants in MathD or functions that came before it.
 For simplicity's sake, BigDecimal.fromInfiniteSeries(function(k){...},0) is simplified to sum(...).
+
+Some functions may involve BigDecimal raised to an integer power.
+The method goes like this (No BigDecimal.simplify to increase speed):
+`function dpowi(x,k) { var c = x.clone(); c.mantissa = c.mantissa.pow(k); c.exponent = c.exponent.pow(k); return c; }`
 
 JavaScript Operation | Equivalent | Pseudo-implementation with BigDecimals
 -|-|-
@@ -557,13 +649,13 @@ Math.log2(x)|MathD.log2(x)|MathD.log(x)/MathD.LN2
 x**y or Math.pow(x,y)|_.pow(x,y)|MathD.exp(y*MathD.log(x))
 x**=y|_.mutatingPow(x,y) (ASSUMING type of x is wider than y)
 Math.abs(x)|MathD.abs(x)|var n = x.clone(); n.mantissa = n.mantissa.abs(); n
-Math.acos(x)|MathD.acos(x)|
-Math.acosh(x)|MathD.acosh(x)
-Math.asin(x)|MathD.asin(x)
-Math.asinh(x)|MathD.asinh(x)
-Math.atan(x)|MathD.atan(x)
-Math.atanh(x)|MathD.atanh(x)
+Math.asin(x)|MathD.asin(x)|sum(_.icombination(2*k,k)x^(2k+1)/(4^k(2k+1)))
+Math.acos(x)|MathD.acos(x)|pi/2-asin(x)
+Math.atan(x)|MathD.atan(x)|sum(2^(2k)(k!)^2/(2k+1)!x^(2k+1)/(1+x^2)^(k+1))
 Math.atan2(y, x)|MathD.atan2(y, x)
+Math.acosh(x)|MathD.acosh(x)
+Math.asinh(x)|MathD.asinh(x)
+Math.atanh(x)|MathD.atanh(x)
 Math.cbrt(x)|MathD.cbrt(x)
 Math.ceil(x)|MathD.ceil(x)
 Math.cos(x)|MathD.cos(x)
@@ -657,94 +749,6 @@ Aside from implementing the functions from the built-in Math object, why not ref
 - [_.square](https://github.com/peterolson/BigInteger.js#square)
 
 These should probably be able to be used from nerdamer itself, e.g. nerdamer("isEven(2)")
-
-### 8.6. Abstracting Math2
-For functions that cannot return finite decimals, infinite series or infinite products should be used to provide decimal values when PARSE2NUMBER is set or evaluate() is called.
-
-I propose that all functions in Math2 that cannot depend on Parser and MathD entirely be moved out into the Parser.
-This avoids the current near-spaghetti code that mixes logic when an integer is encountered and fraction is encountered.
-
-For example:
-```diff
-+       //More precise than built-in Math object
-+       MathD = {
-+           exp: function(x) {
-+               return BigDecimal.fromInfiniteSeries(function(k){return _.divide(_.pow(x,Symbol.integer(k)), _.ifactorial(k)));
-+           }
-+       },
-        //This object holds additional functions for nerdamer. Think of it as an extension of the Math object.
-        //I really don't like touching objects which aren't mine hence the reason for Math2. The names of the 
-        //functions within are pretty self-explanatory.
-        Math2 = {
-@@ -904 @@
-            },
--           //factorial
--           bigfactorial: function(x) {
--               var retval = new Frac(1);
--               for (var i = 2; i <= x; i++) 
--                   retval = retval.multiply(new Frac(i));
--               return retval;
--           },
-            //https://en.wikipedia.org/wiki/Logarithm#Calculation
-@@ -927 @@
-                    retval = retval.add(r);
-                    
-                }
-                return retval.multiply(new Frac(2));
-            },
--           //the factorial function but using the big library instead
--           factorial: function(x) {
--               if(x < 0)
--                   throw new Error('factorial not defined for negative numbers');
--               var retval=1;
--               for (var i = 2; i <= x; i++) retval = retval * i;
--               return retval;
--           },
--           //double factorial
--           dfactorial: function(x) {
--               var even = x % 2 === 0;
--               // If x = even then n = x/2 else n = (x-1)/2
--               var n = even ? x/2 : (x+1)/2; 
--               //the return value
--               var r = new Frac(1);
--               //start the loop
--               if(even)
--                   for(var i=1; i<=n; i++)
--                       r = r.multiply(new Frac(2).multiply(new Frac(i)));
--               else
--                   for(var i=1; i<=n; i++)
--                       r = r.multiply(new Frac(2).multiply(new Frac(i)).subtract(new Frac(1)));
--               //done
--               return r;
--            },
-            GCD: function() {
-                var args = arrayUnique([].slice.call(arguments)
-@@ @@
-+          //integer factorial
-+           _.ifactorial = function(x) {
-+               if(x.isNegative())
-+                   throw new Error('factorial not defined for negative numbers');
-+               var retval = bigInt[1];
-+               for (var i = bigInt[2]; i.leq(x); i = i.next()) retval = retval.multiply(i);
-+               return retval;
-+           };
-+           //integer double factorial
-+           _.idfactorial = function(x) {
-+               // If x = even then n = x/2 else n = (x+1)/2
-+               var n = x.isEven() ? x.divide(2) : x.next().divide(2); 
-+               //the return value
-+               var r = Frac.integer(1);
-+               //start the loop
-+               if(x.isEven())
-+                   for(var i = bigInt[1]; i.leq(n); i = i.next())
-+                       r = r.multiply(Frac.integer(2).multiply(Frac.integer(i)));
-+               else
-+                   for(var i = bigInt[1]; i.leq(n); i = i.next())
-+                       r = r.multiply(Frac.integer(2).multiply(Frac.integer(i)).subtract(Frac.integer(1)));
-+               //done
-+               return r;
-+           }
-```
 
 ## 9. Initial functions to implement
 
