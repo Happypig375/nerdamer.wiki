@@ -603,6 +603,7 @@ For simplicity's sake, BigDecimal.fromInfiniteSeries(function(k){...},0) is simp
 Some functions may involve BigDecimal raised to an integer power.
 The method goes like this (No BigDecimal.simplify to increase speed):
 `function dpowi(x,k) { var c = x.clone(); c.mantissa = c.mantissa.pow(k); c.exponent = c.exponent.pow(k); return c; }`
+In my pseudo-implementations, I may mix JavaScript notation with math notation. The ^ operator always stands for \_.pow and not \_.xor.
 
 JavaScript Operation | Equivalent | Pseudo-implementation with BigDecimals
 -|-|-
@@ -647,16 +648,17 @@ Math.log(x)|MathD.log(x)|2(x-1)/(x+1)sum(1/(2k+1)((x-1)^2/(x+1)^2)^k)
 Math.log10(x)|MathD.log10(x)|MathD.log(x)/MathD.LN10
 Math.log2(x)|MathD.log2(x)|MathD.log(x)/MathD.LN2
 x**y or Math.pow(x,y)|_.pow(x,y)|MathD.exp(y*MathD.log(x))
-x**=y|_.mutatingPow(x,y) (ASSUMING type of x is wider than y)
+x**=y|_.mutatingPow(x,y) (ASSUMING type of x is wider than y)|
 Math.abs(x)|MathD.abs(x)|var n = x.clone(); n.mantissa = n.mantissa.abs(); n
+Math.sqrt(x)|MathD.sqrt(x)|MathD.exp(MathD.log(x)/2)
+Math.cbrt(x)|MathD.cbrt(x)|MathD.exp(MathD.log(x)/3)
 Math.asin(x)|MathD.asin(x)|sum(_.icombination(2*k,k)x^(2k+1)/(4^k(2k+1)))
 Math.acos(x)|MathD.acos(x)|pi/2-asin(x)
 Math.atan(x)|MathD.atan(x)|sum(2^(2k)(k!)^2/(2k+1)!x^(2k+1)/(1+x^2)^(k+1))
-Math.atan2(y, x)|MathD.atan2(y, x)
+Math.atan2(y, x)|MathD.atan2(y, x)|x>0 ? 2\*atan(y/(sqrt(x^2+y^2)+x)) : x<=0 && y!=0 ? 2\*atan(y/(sqrt(x^2+y^2)+x)) ? x<0 && y=0 ? pi : throw new UndefinedError("atan2 is undefined for y="+y+" and x="+x)
 Math.acosh(x)|MathD.acosh(x)
 Math.asinh(x)|MathD.asinh(x)
 Math.atanh(x)|MathD.atanh(x)
-Math.cbrt(x)|MathD.cbrt(x)
 Math.ceil(x)|MathD.ceil(x)
 Math.cos(x)|MathD.cos(x)
 Math.cosh(x)|MathD.cosh(x)
@@ -670,7 +672,6 @@ Math.round(x)|MathD.round(x)
 Math.sign(x)|MathD.sign(x)
 Math.sin(x)|MathD.sin(x)
 Math.sinh(x)|MathD.sinh(x)
-Math.sqrt(x)|MathD.sqrt(x)
 Math.tan(x)|MathD.tan(x)
 Math.tanh(x)|MathD.tanh(x)
 Math.trunc(x)|MathD.trunc(x)
