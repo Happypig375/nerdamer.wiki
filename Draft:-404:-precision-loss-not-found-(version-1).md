@@ -648,7 +648,7 @@ Math.log(x)|MathD.log(x)|2(x-1)/(x+1)sum(1/(2k+1)((x-1)^2/(x+1)^2)^k)
 Math.log10(x)|MathD.log10(x)|MathD.log(x)/MathD.LN10
 Math.log2(x)|MathD.log2(x)|MathD.log(x)/MathD.LN2
 x**y or Math.pow(x,y)|_.pow(x,y)|MathD.exp(y*MathD.log(x))
-x**=y|_.mutatingPow(x,y) (ASSUMING type of x is wider than y)|
+x**=y|_.mutatingPow(x,y) (ASSUMING type of x is wider than y)|x=_.pow(x,y)
 Math.abs(x)|MathD.abs(x)|var n = x.clone(); n.mantissa = n.mantissa.abs(); n
 Math.sqrt(x)|MathD.sqrt(x)|MathD.exp(MathD.log(x)/2)
 Math.cbrt(x)|MathD.cbrt(x)|MathD.exp(MathD.log(x)/3)
@@ -656,24 +656,24 @@ Math.asin(x)|MathD.asin(x)|sum(_.icombination(2*k,k)x^(2k+1)/(4^k(2k+1)))
 Math.acos(x)|MathD.acos(x)|pi/2-asin(x)
 Math.atan(x)|MathD.atan(x)|sum(2^(2k)(k!)^2/(2k+1)!x^(2k+1)/(1+x^2)^(k+1))
 Math.atan2(y, x)|MathD.atan2(y, x)|x>0 ? 2\*atan(y/(sqrt(x^2+y^2)+x)) : x<=0 && y!=0 ? 2\*atan(y/(sqrt(x^2+y^2)+x)) ? x<0 && y=0 ? pi : throw new UndefinedError("atan2 is undefined for y="+y+" and x="+x)
-Math.acosh(x)|MathD.acosh(x)
-Math.asinh(x)|MathD.asinh(x)
-Math.atanh(x)|MathD.atanh(x)
-Math.ceil(x)|MathD.ceil(x)
-Math.cos(x)|MathD.cos(x)
-Math.cosh(x)|MathD.cosh(x)
-Math.floor(x)|MathD.floor(x)
-Math.hypot([x[, y[, …]]])|MathD.hypot([x[, y[, …]]])
+Math.asinh(x)|MathD.asinh(x)|MathD.log(x+sqrt(x^2+1))
+Math.acosh(x)|MathD.acosh(x)|MathD.log(x+sqrt(x^2-1))
+Math.atanh(x)|MathD.atanh(x)|MathD.log((1+x)/(1-x))/2
+Math.floor(x)|MathD.floor(x)|x - _.mod(x,1)
+Math.ceil(x)|MathD.ceil(x)|x + _.mod(-x,1)
+Math.sin(x)|MathD.sin(x)|sum((-1)^k*x^(2k+1)/(2k+1)!)
+Math.cos(x)|MathD.cos(x)|sum((-1)^k*x^(2k)/(2k)!)
+Math.tan(x)|MathD.tan(x)|sin(x)/cos(x)
+Math.sinh(x)|MathD.sinh(x)|sum(x^(2k+1)/(2k+1)!)
+Math.cosh(x)|MathD.cosh(x)|sum(x^(2k)/(2k)!)
+Math.tanh(x)|MathD.tanh(x)|sinh(x)/cosh(x)
+Math.hypot([x[, y[, …]]])|MathD.hypot([x[, y[, …]]])|sqrt([x^2+[y^2[+ …]]])
 Math.imul(x, y)|MathD.imul(x, y)
 Math.max([x[, y[, …]]])|MathD.max([x[, y[, …]]])
 Math.min([x[, y[, …]]])|MathD.min([x[, y[, …]]])
-Math.random()|MathD.random()
+Math.random()|MathD.random()|BigDecimal.getSafePrecision() < 0 ? new BigDecimal(bigInt.randBetween("-1e"+(-BigDecimal.getSafePrecision()), "1e"+(-BigDecimal.getSafePrecision())), bigInt.randbetween("-1e"+(308+BigDecimal.getSafePrecision()), "1e"+(308+BigDecimal.getSafePrecision()))) : 
 Math.round(x)|MathD.round(x)
-Math.sign(x)|MathD.sign(x)
-Math.sin(x)|MathD.sin(x)
-Math.sinh(x)|MathD.sinh(x)
-Math.tan(x)|MathD.tan(x)
-Math.tanh(x)|MathD.tanh(x)
+Math.sign(x)|MathD.sign(x)|x.mantissa.isZero() ? 0 : x.mantissa.isPositive() ? 1 : -1
 Math.trunc(x)|MathD.trunc(x)
 
 #### 8.1.1. Problem with shifting operators
