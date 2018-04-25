@@ -253,8 +253,8 @@ May not need to actually mutate the arguments, see Section 5.4.
 
 If we want the mutating behaviour be deterministic (preferred):
     The argument which is mutated should be determined by:
-    1. The broadest numeric data type: bigInt [OPTIONAL] < Number (See Section 13) < Frac [OPTIONAL] < Symbol (with no variables) < BigDecimal |
-                                       bigInt [OPTIONAL] < Number (See Section 13) < Frac [OPTIONAL] < Symbol (all groups)
+    1. The broadest numeric data type: bigInt [OPTIONAL] < Number (See Section 12) < Frac [OPTIONAL] < Symbol (with no variables) < BigDecimal |
+                                       bigInt [OPTIONAL] < Number (See Section 12) < Frac [OPTIONAL] < Symbol (all groups)
     2. The first argument if both arguments are of the same type.
     
 # REVISE BELOW
@@ -567,24 +567,25 @@ For example:
 @@ @@
 +          //integer factorial
 +           _.ifactorial = function(x) {
-+               if(x.isNegative())
++               if(x < 0)
 +                   throw new Error('factorial not defined for negative numbers');
-+               var retval = bigInt[1];
-+               for (var i = bigInt[2]; i.leq(x); i = i.next()) retval = retval.multiply(i);
++               var retval = bigInt.one;
++               for (var i = 2; i <= x; i++) retval = retval.multiply(i);
 +               return retval;
 +           };
 +           //integer double factorial
 +           _.idfactorial = function(x) {
-+               // If x = even then n = x/2 else n = (x+1)/2
-+               var n = x.isEven() ? x.divide(2) : x.next().divide(2); 
++               var even = x % 2 === 0;
++               // If x = even then n = x/2 else n = (x-1)/2
++               var n = even ? x/2 : (x+1)/2; 
 +               //the return value
 +               var r = Frac.integer(1);
 +               //start the loop
-+               if(x.isEven())
-+                   for(var i = bigInt[1]; i.leq(n); i = i.next())
++               if(even)
++                   for(var i=1; i<=n; i++)
 +                       r = r.multiply(Frac.integer(2).multiply(Frac.integer(i)));
 +               else
-+                   for(var i = bigInt[1]; i.leq(n); i = i.next())
++                   for(var i=1; i<=n; i++)
 +                       r = r.multiply(Frac.integer(2).multiply(Frac.integer(i)).subtract(Frac.integer(1)));
 +               //done
 +               return r;
@@ -592,7 +593,7 @@ For example:
 +           _.icombination = function(n, r) { return _.ifactorial(n).divide(_.ifactorial(n.subtract(r)).multiply(_.ifactorial(r))); };
 ```
 
-#### The Math2 object also should not use any mutating methods nor clone() for easier implementation of Section 13.
+#### The Math2 object also should not use any mutating methods nor clone() for easier implementation of Section 12.
 
 All functions in the following two sections would work on BigDecimals and have arbitrary precision, and never mutate the arguments.
 
@@ -643,6 +644,8 @@ x>y|_.greater(x,y) or \_.gt(x,y)|x.gt(y)
 x<=y|_.lesserOrEquals(x,y) or \_.leq(x,y)|x.leq(y)
 x>=y|_.greaterOrEquals(x,y) or \_.geq(x,y)|x.geq(y)
 x=y|x=y|x=y
+x===y|x===y|x===y
+x!==y|x!==y|x!==y
 Math.exp(x)|MathD.exp(x)|sum(x^k/k!)
 Math.log(x)|MathD.log(x)|2(x-1)/(x+1)sum(1/(2k+1)((x-1)^2/(x+1)^2)^k)
 Math.log10(x)|MathD.log10(x)|MathD.log(x)/MathD.LN10
@@ -668,13 +671,14 @@ Math.sinh(x)|MathD.sinh(x)|sum(x^(2k+1)/(2k+1)!)
 Math.cosh(x)|MathD.cosh(x)|sum(x^(2k)/(2k)!)
 Math.tanh(x)|MathD.tanh(x)|sinh(x)/cosh(x)
 Math.hypot([x[, y[, …]]])|MathD.hypot([x[, y[, …]]])|sqrt([x^2+[y^2[+ …]]])
-Math.imul(x, y)|MathD.imul(x, y)
-Math.max([x[, y[, …]]])|MathD.max([x[, y[, …]]])
-Math.min([x[, y[, …]]])|MathD.min([x[, y[, …]]])
-Math.random()|MathD.random()|BigDecimal.getSafePrecision() < 0 ? new BigDecimal(bigInt.randBetween("-1e"+(-BigDecimal.getSafePrecision()), "1e"+(-BigDecimal.getSafePrecision())), bigInt.randbetween("-1e"+(308+BigDecimal.getSafePrecision()), "1e"+(308+BigDecimal.getSafePrecision()))) : 
-Math.round(x)|MathD.round(x)
+x>>>y|_.uRightShift(x,y)|_(See Section 8.1.1)_
+x>>>=y|_.mutatingURightShift(x,y)|_(See Section 8.1.1)_
+Math.max([x[, y[, …]]])|MathD.max([x[, y[, …]]])|var ret = arguments[0]; for(var i = 1; i < arguments.length; i++) if(ret < arguments[i]) ret = arguments[i]; ret
+Math.min([x[, y[, …]]])|MathD.min([x[, y[, …]]])|var ret = arguments[0]; for(var i = 1; i < arguments.length; i++) if(ret > arguments[i]) ret = arguments[i]; ret
+Math.random()|MathD.random()|new BigDecimal(bigInt.randBetween("-1e"+(Math.abs(BigDecimal.getSafePrecision())), "1e"+(Math.abs(BigDecimal.getSafePrecision()))), bigInt(-Math.abs(BigDecimal.getSafePrecision()))
+Math.round(x)|MathD.round(x)|ceil(x - 1/2) + (floor(1/4 (2 x + 1)) == x ? 1 : 0)
 Math.sign(x)|MathD.sign(x)|x.mantissa.isZero() ? 0 : x.mantissa.isPositive() ? 1 : -1
-Math.trunc(x)|MathD.trunc(x)
+Math.trunc(x)|MathD.trunc(x)|x <= 0 ? ceil(x) : floor(x)
 
 #### 8.1.1. Problem with shifting operators
 Should we allow decimals in shifting operators?
@@ -701,22 +705,19 @@ So, (x<<1)>>1 cannot be simplified.
 e. Leave as unevaluated
 Similarly to how Wolfram Alpha handles BitAnd[2.2, 1].
 
-### 8.2. Functions to implement for the sake of communicating with external math functions (see Section 13)
-JavaScript Operation | Equivalent
--|-
-x===y|_.identical(x,y)
-x!==y|_.notIdentical(x,y)
-x>>>y|_.uRightShift(x,y)|_(See Section 8.1.1)_
-x>>>=y|_.mutatingURightShift(x,y)|_(See Section 8.1.1)_
-Math.clz32(x)|MathD.clz32(x)
-Math.expm1(x)|MathD.expm1(x)
-Math.fround(x)|MathD.fround(x)
-Math.log1p(x)|MathD.log1p(x)
+### 8.2. Functions to implement for the sake of communicating with external math functions (see Section 12)
+JavaScript Operation | Equivalent | Pseudo-implementation with BigDecimals
+-|-|-
+Math.imul(x, y)|MathD.imul(x, y)|[See polyfill](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Math/imul#Polyfill)
+Math.clz32(x)|MathD.clz32(x)|[See polyfill](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Math/clz32#Polyfill)
+Math.expm1(x)|MathD.expm1(x)|exp(x)-1
+Math.fround(x)|MathD.fround(x)|[See polyfill](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Math/fround#Polyfill)
+Math.log1p(x)|MathD.log1p(x)|MathD.log(1+x)
 
 ### 8.3. Function not worth implementing (LOL)
-JavaScript Operation | Equivalent
--|-
-Math.toSource()|MathD.toSource()
+JavaScript Operation | Equivalent | Pseudo-implementation with BigDecimals
+-|-|-
+Math.toSource()|MathD.toSource()|Math
 
 ### 8.4. Function for parsing a decimal
 ```js
@@ -751,18 +752,15 @@ Aside from implementing the functions from the built-in Math object, why not ref
 
 These should probably be able to be used from nerdamer itself, e.g. nerdamer("isEven(2)")
 
-## 9. Initial functions to implement
+## 9. Exposing the API to Expression
 
+## 10. LaTeX representation
 
-## 10. Exposing the API to Expression
+## 11. External math functions but with arbitrary precision
 
-## 11. LaTeX representation
+## 12. Interoperability with buildFunction
 
-## 12. External math functions but with arbitrary precision
-
-## 13. Interoperability with buildFunction
-
-### 13.1. Numbers
+### 12.1. Numbers
 These are easy: Just use JavaScript operators or use Math functions.
 For conversion to Fracs, use `new Frac(number)`; for Symbols, use `new Symbol(new Frac(number))`; for BigDecimals, use 
 ```js
@@ -779,4 +777,4 @@ while(true) {
 May not need to actually mutate the arguments, see Section 5.4.
 
 
-## 14. Related issues
+## 13. Related issues
