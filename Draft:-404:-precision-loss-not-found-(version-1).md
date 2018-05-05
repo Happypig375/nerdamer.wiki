@@ -763,30 +763,39 @@ The Expression class currently exposes add, subtract, multiply, divide and pow. 
 The toDecimal method should return an Expression with a decimal symbol which behavior is as chosen in Section 5.5.
 Since the decimal symbol handles all the decimal-symbol interoperations, the Expression class can be used as is.
 
-## 10. LaTeX representation
-The LaTeX for scientific notation is mantissa×10ᵉˣᵖᵒᵑᵉᵑᵗ, where a dot is inserted after the leading digit of the mantissa and the number of digits after the dot is added to the exponent.
+## 10. Text and LaTeX representation
+Scientific notation for BigDecimals is defined as mantissa×10ᵉˣᵖᵒᵑᵉᵑᵗ, where a dot is inserted after the leading digit of the mantissa and the number of digits after the dot is added to the exponent.
 
-LaTeX representations of decimal symbols should follow the scientific notation if its exponent after addition is out of the range [-5, 5], and display as normal if not.
+Representations of decimal symbols should follow the scientific notation if its exponent after addition is out of the range [-5, 5], and display as normal if not.
 
-For example:
+The LaTeX for × is \times while the text for × is \*.
 
-Mantissa|Exponent|LaTeX|Image
+For example (under precision over 6 decimal places or 7 significant figures):
+
+Mantissa|Exponent|Text|LaTeX|LaTeX Image
+-|-|-|-|-
+22|0|22|22|![image](https://user-images.githubusercontent.com/19922066/39660368-c1bb22d4-506f-11e8-90f1-9f86cf10d510.png)
+22|-1|2.2|2.2|![image](https://user-images.githubusercontent.com/19922066/39660350-7c82906c-506f-11e8-88fb-32513f192aa0.png)
+2|6|2*10^6|2 \times 10^6|![image](https://user-images.githubusercontent.com/19922066/39660374-f1449c10-506f-11e8-8656-ada9e2764a0b.png)
+1234567|0|1.234567*10^6|1.234567 \times 10^6|![image](https://user-images.githubusercontent.com/19922066/39660522-c65f7bec-5073-11e8-892e-0ce98db08fac.png)
+123456|-6|0.123456|0.123456|![image](https://user-images.githubusercontent.com/19922066/39660411-0e29d4d4-5071-11e8-978f-5376f872ffa7.png)
+1|-5|0.00001|0.00001|![image](https://user-images.githubusercontent.com/19922066/39660439-8484c92c-5071-11e8-899c-bfa3c041051f.png)
+-1|-6|-10^-6|-10^{-6}|![image](https://user-images.githubusercontent.com/19922066/39660679-c8420832-5076-11e8-9c87-91a07bd628ce.png)
+
+When the mantissa is 1 or -1 and scientific notation is used, the 1 and the multiplication sign will be omitted. When the mantissa is 0, the entire BigDecimal will display as a good ol' egg.
+
+Remember to bracket the decimal if it becomes the base of exponentiation and requires scientific notation to display, or the exponent of exponentiation when displayed as text.
+
+Example|Text|LaTeX|LaTeX Image
 -|-|-|-
-33|0|33|![image](https://user-images.githubusercontent.com/19922066/39660368-c1bb22d4-506f-11e8-90f1-9f86cf10d510.png)
-22|-1|2.2|![image](https://user-images.githubusercontent.com/19922066/39660350-7c82906c-506f-11e8-88fb-32513f192aa0.png)
-2|6|2 \times 10^6|![image](https://user-images.githubusercontent.com/19922066/39660374-f1449c10-506f-11e8-8656-ada9e2764a0b.png)
-123456|0|1.23456 \times 10^6|![image](https://user-images.githubusercontent.com/19922066/39660379-2ced6b34-5070-11e8-8bd5-6ddbe6f9b9d0.png)
-123456|-6|0.123456|![image](https://user-images.githubusercontent.com/19922066/39660411-0e29d4d4-5071-11e8-978f-5376f872ffa7.png)
-1|-5|0.00001|![image](https://user-images.githubusercontent.com/19922066/39660439-8484c92c-5071-11e8-899c-bfa3c041051f.png)
-1|-6|1 \times 10^{-6}|![image](https://user-images.githubusercontent.com/19922066/39660442-9a541154-5071-11e8-8d7a-d7052f847f3e.png)
+\_.pow(new BigDecimal(2,6), new Symbol('x'))|(2*10^6)^x|(2 \times 10^6)^x|![image](https://user-images.githubusercontent.com/19922066/39660616-7a5e550e-5075-11e8-8239-583de64e8f8c.png)
+\_.pow(new Symbol('x'), new BigDecimal(1,6))|x^(10^6)|x^{10^6}|![image](https://user-images.githubusercontent.com/19922066/39660624-a30e3a28-5075-11e8-8cce-165a13a225f1.png)
 
-Remember to bracket the decimal if it becomes the base of exponentiation and requires scientific notation to display.
-
-Example|LaTeX|Image
--|-|-
-\_.pow(new BigDecimal(1,6), new Symbol('x'))|(1 \times 10^6)^x|![image](https://user-images.githubusercontent.com/19922066/39660495-d751d676-5072-11e8-8b56-8df313908489.png)
+The text and LaTeX described in this Section will be used for toString(), text(), toTeX() and latex() of Expression.
 
 ## 11. External math functions but with arbitrary precision
+
+
 
 ## 12. Interoperability with buildFunction
 
