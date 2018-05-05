@@ -606,12 +606,12 @@ All functions in the following two sections would work on BigDecimals and have a
 Each implementation may rely on bigInteger.js, BigDecimal methods, fields of mathematical constants in MathD or functions that came before it.
 For simplicity's sake, BigDecimal.fromInfiniteSeries(function(k){...},0) is simplified to sum(...).
 
+All the implementations should be used for PARSE2NUMBER scenarios in their symbolic equivalent.
+
 Some functions may involve BigDecimal raised to an integer power.
 The method goes like this (No BigDecimal.simplify to increase speed):
 `function dpowi(x,k) { var c = x.clone(); c.mantissa = c.mantissa.pow(k); c.exponent = c.exponent.pow(k); return c; }`
 In my pseudo-implementations, I may mix JavaScript notation with math notation. The ^ operator always stands for \_.pow and not \_.xor.
-
-All the
 
 JavaScript Operation | Equivalent | Pseudo-implementation with BigDecimals
 -|-|-
@@ -796,7 +796,6 @@ Example|Text|LaTeX|LaTeX Image
 The text and LaTeX described in this Section will be used for toString(), text(), toTeX() and latex() of decimal symbols and Expressions with them.
 
 ## 11. External math functions but with arbitrary precision
-
 Let's create a new function called importFunction() and buff replaceFunction().
 importFunction() takes the same arguments as replaceFunction() and exposes the given function to nerdamer("...") and nerdamer["..."] after the following enhancements.
 
@@ -814,7 +813,9 @@ function someFunc(x, y) {
     y = z++;
     return ++z + x / y;
 }
-nerdamer.importFunction('someFunc', someFunc, 2); //works!
+nerdamer.importFunction('someFunc', someFunc, 2);
+nerdamer.someFunc(1,2).text(); //works!
+nerdamer("someFunc(1,2)").text(); //works too!
 ```
 The function is transformed to:
 ```js
@@ -822,11 +823,16 @@ function someFunc(x, y) {
     //complicated logic
     x = _.add(x, y);
     y = _.add(y, x);
-    var z = _.subtract(Math.sin(y) - Math.cos(x));
-    y = z++;
-    return ++z + x / y;
+    var z = _.subtract(_.trig.sin(y), _.trig.cos(x));
+    y = z;
+    _.mutatingNext(z);
+    return _.add(_.mutatingNext(z), _.divide(x, y));
 }
 ```
+
+Now, we can enjoy symbolic and arbitrary-precise numeric output simply via `nerdamer("someFunc(1,2)")`.
+This can surely become a selling point for nerdamer.
+
 ## 12. Interoperability with buildFunction
 
 ### 12.1. Numbers
