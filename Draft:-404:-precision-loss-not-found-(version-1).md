@@ -1,3 +1,6 @@
+## 0. TL;DR
+This proposal is my take on supporting arbitrary precise decimals, through a new BigDecimal data type along with library support for its operations.
+
 ## 1. Problem
 Nerdamer uses native JavaScript Numbers which restricts Nerdamer's ability to achieve a high decimal precision. This proposal attempts to solve that using a BigDecimal data type which can store arbitrary precise decimals.
 
@@ -278,6 +281,8 @@ If we want the mutating behaviour to be non-deterministic:
     All uses of mutating operations must be in the form `variable = _.mutatingMultiply(variable, ...)`.
     Pros: No need to remember the rules of mutation.
     Cons: Cannot effectively remove the performance cost of clone()ing.
+
+### 5.5. BigDecimal with variables
 
 When a BigDecimal is operated with a Symbol with variables,
     (choose one)
@@ -754,7 +759,14 @@ These should probably be able to be used from nerdamer itself, e.g. nerdamer("is
 
 ## 9. Exposing the API to Expression
 
+The Expression class currently exposes add, subtract, multiply, divide and pow. Other math operations should be exposed too, including all of the functions in nerdamer that match with the ones in the JavaScript Math class (Sections 8.1, 8.2), along with the ones in Section 8.5.
+
+The toDecimal method should return an Expression with a decimal symbol which behavior is as chosen in Section 5.5.
+Since the decimal symbol handles all the decimal-symbol interoperations, the Expression class can be used as is.
+
 ## 10. LaTeX representation
+
+LaTeX representations of decimal symbols should follow the scientific notation if its exponent is out of the range [-5, 5].
 
 ## 11. External math functions but with arbitrary precision
 
