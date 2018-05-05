@@ -1,5 +1,5 @@
 ## 0. TL;DR
-This proposal is my take on supporting arbitrary precise decimals, through a new BigDecimal data type along with library support for its operations.
+This proposal is my take on supporting arbitrary precise decimals, through a new BigDecimal data type along with library support for its operations. Bonuses included. Also fixes buildFunction().
 
 ## 1. Problem
 Nerdamer uses native JavaScript Numbers which restricts Nerdamer's ability to achieve a high decimal precision. This proposal attempts to solve that using a BigDecimal data type which can store arbitrary precise decimals.
@@ -256,18 +256,17 @@ May not need to actually mutate the arguments, see Section 5.4.
 
 If we want the mutating behaviour be deterministic (preferred):
     The argument which is mutated should be determined by:
-    1. The broadest numeric data type: bigInt [OPTIONAL] < Number (See Section 12) < Frac [OPTIONAL] < Symbol (with no variables) < BigDecimal |
-                                       bigInt [OPTIONAL] < Number (See Section 12) < Frac [OPTIONAL] < Symbol (all groups)
+    1. The broadest numeric data type: bigInt [OPTIONAL] ~~< Number~~ < Frac [OPTIONAL] < Symbol (with no variables) < BigDecimal |
+                                       bigInt [OPTIONAL] ~~< Number~~ < Frac [OPTIONAL] < Symbol (all groups)
     2. The first argument if both arguments are of the same type.
-    
-# REVISE BELOW
 
-    For Numbers and bigInts,
+    For ~~Numbers and~~ bigInts,
     (choose one)
     a.  When the arguments are NOT mutated despite using the mutating operations:
-        The argument to be mutated is of type bigInt or Number.
+        The argument to be mutated is of type bigInt ~~or Number~~.
         In this case, `variable = _.mutatingMultiply(variable, ...)` cannot be reduced to `_.mutatingMultiply(variable, ...)`. (preferred)
-    b.  Force mutation of bigInts by copying the implementation inside BigInteger.js, and force mutation of Numbers by using Number wrappers and converting every === on Numbers to ==:
+    b.  Force mutation of bigInts by copying the implementation inside BigInteger.js~~, and force mutation of Numbers by using Number wrappers and converting every === on Numbers to ==:~~
+
 ```js
 var a = { value: 1, valueOf: function() { return this.value; } };
 a == 1; //true
@@ -302,6 +301,23 @@ After restructuring, `a.add(b)` would mutate a and `_.add(a, b)` would return a 
 Like Alternative 1 but the other way around. `a.add(b)` would return a new Symbol while `_.add(a, b)` would mutate a.
 
 Note that both alternatives require rewriting of all code from Section 5 onwards.
+
+### 5.7. ~~Numbers~~ [ABANDONED]
+~~These are easy: Just use JavaScript operators or use Math functions.
+For conversion to Fracs, use `new Frac(number)`; for Symbols, use `new Symbol(new Frac(number))`; for BigDecimals, use~~ 
+```js
+var number = ...;
+var exponent = 0;
+if(typeof number !== 'number' || !isFinite(number)) throw new TypeError('number is not a valid decimal!');
+while(true) {
+    if(number % 1 === 0) return BigDecimal.simplify(new BigDecimal(number, exponent));
+    number *= 10;
+    exponent--;
+} 
+```
+~~.
+May not need to actually mutate the arguments, see Section 5.4.~~
+
 
 ## 6. Constructing via infinite series or infinite products
 Since all elementary functions and most special functions are analytic, they can be defined as an infinite series.
@@ -492,6 +508,7 @@ Like this:
         _.E = BigDecimalGenerator.fromInfiniteSeries(function(k){return Frac.quick(bigInt[3].minus(k.square().multiply(4)),_.ifactorial(k.multiply(2).next()))}, bigInt[30], Frac.quick('41810487026297450678630938607562589344797971920562745147744661141255717033116978111','15381218602340145418207782187170461431091046332970787972709270893363200000000000000'), 83),
         _.SQRT2 = BigDecimalGenerator.fromInfiniteSeries(function(k){return Frac.quick(_.ifactorial(k.multiply(2).next()),bigInt[2].pow(k.multiply(3).next()).multiply(_.ifactorial(k).square())}, bigInt[105], Frac.quick('11799772793954915567626029419139823535513556097082996259637480088230036296369382361445481881759','8343699359066055009355553539724812947666814540455674882605631280555545803830627148527195652096'), 30),
         _.SQRT1_2 = BigDecimalGenerator.fromInfiniteSeries(Frac.quick(_.ifactorial(k.multiply(2).next()),bigInt[2].pow(k.multiply(3).add(2)).multiply(_.ifactorial(k).square())), bigInt[105], Frac.quick('11799772793954915567626029419139823535513556097082996259637480088230036296369382361445481881759','16687398718132110018711107079449625895333629080911349765211262561111091607661254297054391304192'), 31)
+        // similarly for LN2, LN10, LOG2E and LOG10E
 ```
 (Whenever an expression is evaluated)
 ```js
@@ -499,9 +516,9 @@ Like this:
         MathD.E = _.E.generate();
         MathD.SQRT2 = _.SQRT2.generate();
         MathD.SQRT1_2 = _.SQRT1_2.generate();
+        // similarly for LN2, LN10, LOG2E and LOG10E
 ```
 
-# Implement Math.LN2, Math.LN10, Math.LOG2E and LOG10E
 ## 8. An arbitrarily precise Math object
 The Parser currently both parses symbols and abstracts math operations. I propose to separate the math functions inside the Parser that can be made to only use abstract operations into Math2.
 
@@ -513,6 +530,8 @@ I propose that all functions in Math2 that cannot depend on Parser and MathD ent
 This avoids the current near-spaghetti code that mixes logic when an integer is encountered and fraction is encountered.
 
 The Math2 object should be entirely dependent on the Parser and MathD, not referencing any implementation details like Number, bigInt, Frac, Symbol or BigDecimal.
+
+**Question**: Should the symbolic part of trig functions etc. be moved entirely into MathD or only the numeric part will be in there?
 
 For example:
 ```diff
@@ -572,6 +591,7 @@ For example:
 @@ @@
 +          //integer factorial
 +           _.ifactorial = function(x) {
++               x = +x; //because x must be small or this will lag
 +               if(x < 0)
 +                   throw new Error('factorial not defined for negative numbers');
 +               var retval = bigInt.one;
@@ -580,18 +600,19 @@ For example:
 +           };
 +           //integer double factorial
 +           _.idfactorial = function(x) {
++               x = +x; //because x must be small or this will lag
 +               var even = x % 2 === 0;
 +               // If x = even then n = x/2 else n = (x-1)/2
 +               var n = even ? x/2 : (x+1)/2; 
 +               //the return value
-+               var r = Frac.integer(1);
++               var r = bigInt.one;
 +               //start the loop
 +               if(even)
 +                   for(var i=1; i<=n; i++)
-+                       r = r.multiply(Frac.integer(2).multiply(Frac.integer(i)));
++                       r = r.multiply(bigInt[2]).multiply(i);
 +               else
 +                   for(var i=1; i<=n; i++)
-+                       r = r.multiply(Frac.integer(2).multiply(Frac.integer(i)).subtract(Frac.integer(1)));
++                       r = r.multiply(bigInt[2]).multiply(i).prev();
 +               //done
 +               return r;
 +           }
@@ -727,6 +748,9 @@ JavaScript Operation | Equivalent | Pseudo-implementation with BigDecimals
 Math.toSource()|MathD.toSource()|Math
 
 ### 8.4. Function for parsing a decimal
+Maybe this can be called by _.parse when PARSE2NUMBER is true.
+This might be useless though.
+
 ```js
 _.parseDecimal = function(str) {
     var i = str.indexOf('.');
@@ -809,7 +833,7 @@ function someFunc(x, y) {
     //complicated logic
     x = x + y;
     y = y + x;
-    var z = Math.sin(y) - Math.cos(x);
+    var z = Math.sin(y) - Math.cos(x) + 0.245;
     y = z++;
     return ++z + x / y;
 }
@@ -823,33 +847,37 @@ function someFunc(x, y) {
     //complicated logic
     x = _.add(x, y);
     y = _.add(y, x);
-    var z = _.subtract(_.trig.sin(y), _.trig.cos(x));
+    var z = _.add(_.subtract(_.trig.sin(y), _.trig.cos(x)), _.parse("0.245"));
     y = z;
     _.mutatingNext(z);
     return _.add(_.mutatingNext(z), _.divide(x, y));
 }
 ```
 
+This can potentially be simplified more by throwing `new Symbol('x')` and `new Symbol('y')` into it and observing the outcome.
+
 Now, we can enjoy symbolic and arbitrary-precise numeric output simply via `nerdamer("someFunc(1,2)")`.
 This can surely become a selling point for nerdamer.
 
 ## 12. Interoperability with buildFunction
 
-### 12.1. Numbers
-These are easy: Just use JavaScript operators or use Math functions.
-For conversion to Fracs, use `new Frac(number)`; for Symbols, use `new Symbol(new Frac(number))`; for BigDecimals, use 
-```js
-var number = ...;
-var exponent = 0;
-if(typeof number !== 'number' || !isFinite(number)) throw new TypeError('number is not a valid decimal!');
-while(true) {
-    if(number % 1 === 0) return BigDecimal.simplify(new BigDecimal(number, exponent));
-    number *= 10;
-    exponent--;
-} 
-```
-.
-May not need to actually mutate the arguments, see Section 5.4.
+Now we can fix buildFunction(). Previously, if you did `nerdamer("sinc(x)").buildFunction()`, you'd get `function(x) {var sinc = function (x) { if(x.equals(0)) return 1; return Math.sin(x)/x; }; return sinc(x); }`.
+Notice the equals(0).
 
+If we rewrite all the functions a bit to require Parser methods to be used, then our \_.equals can be translated to `==` under the tables of Section 8.
+
+The tables of Section 8 should provide enough information to replace Parser methods to JavaScript native operations. Neat!
 
 ## 13. Related issues
+#221
+#269
+#357
+#394
+
+## 14. Postscript
+GG. Two months of work in one proposal ([March 7 ~ May 5, 2018](https://github.com/Happypig375/nerdamer/wiki/Draft:-404:-precision-loss-not-found-(version-1)/_history)). This is totally unexpected by me :sob:
+
+This one proposal has totally drained my motivation for new proposals/PRs.
+I am going to post this as the #404 Not Found special, as well as pre-celebration for my first year anniversary in here (August 10, 2018) :wink:
+I am going to post my to-do list as #405 then take a temporary break from nerdamer.
+I will still respond to new issues and conversations though. Goodbye :wave:
