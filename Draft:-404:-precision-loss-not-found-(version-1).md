@@ -611,6 +611,8 @@ The method goes like this (No BigDecimal.simplify to increase speed):
 `function dpowi(x,k) { var c = x.clone(); c.mantissa = c.mantissa.pow(k); c.exponent = c.exponent.pow(k); return c; }`
 In my pseudo-implementations, I may mix JavaScript notation with math notation. The ^ operator always stands for \_.pow and not \_.xor.
 
+All the
+
 JavaScript Operation | Equivalent | Pseudo-implementation with BigDecimals
 -|-|-
 x+=y|_.mutatingAdd(x,y) (ASSUMING type of x is wider than y)|BigDecimal.equateExponents(x, y); BigDecimal.simplify(new BigDecimal(x.mantissa.add(y.mantissa), x.exponent))
@@ -791,12 +793,40 @@ Example|Text|LaTeX|LaTeX Image
 \_.pow(new BigDecimal(2,6), new Symbol('x'))|(2*10^6)^x|(2 \times 10^6)^x|![image](https://user-images.githubusercontent.com/19922066/39660616-7a5e550e-5075-11e8-8239-583de64e8f8c.png)
 \_.pow(new Symbol('x'), new BigDecimal(1,6))|x^(10^6)|x^{10^6}|![image](https://user-images.githubusercontent.com/19922066/39660624-a30e3a28-5075-11e8-8cce-165a13a225f1.png)
 
-The text and LaTeX described in this Section will be used for toString(), text(), toTeX() and latex() of Expression.
+The text and LaTeX described in this Section will be used for toString(), text(), toTeX() and latex() of decimal symbols and Expressions with them.
 
 ## 11. External math functions but with arbitrary precision
 
+Let's create a new function called importFunction() and buff replaceFunction().
+importFunction() takes the same arguments as replaceFunction() and exposes the given function to nerdamer("...") and nerdamer["..."] after the following enhancements.
 
+Whenever a function is imported with one of the aforementioned two functions, it is parsed and all the operations will be replaced with calls to the Parser.
 
+For example, `function(x,y){ return x+y; }` will be converted to `function(x,y){ return _.add(x,y); }` before being consumed.
+
+This enables the following amazing scenario:
+```js
+function someFunc(x, y) {
+    //complicated logic
+    x = x + y;
+    y = y + x;
+    var z = Math.sin(y) - Math.cos(x);
+    y = z++;
+    return ++z + x / y;
+}
+nerdamer.importFunction('someFunc', someFunc, 2); //works!
+```
+The function is transformed to:
+```js
+function someFunc(x, y) {
+    //complicated logic
+    x = _.add(x, y);
+    y = _.add(y, x);
+    var z = _.subtract(Math.sin(y) - Math.cos(x));
+    y = z++;
+    return ++z + x / y;
+}
+```
 ## 12. Interoperability with buildFunction
 
 ### 12.1. Numbers
